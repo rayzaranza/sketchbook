@@ -1,23 +1,12 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [
-    ".astro/types.d.ts",
-    "**/*"
-  ],
-  "exclude": [
-    "dist"
-  ],
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist"],
   "compilerOptions": {
-    "types": [
-      "p5/global"
-    ],
+    "types": ["p5/global"],
     "paths": {
-      "@scripts/*": [
-        "./src/scripts/*"
-      ],
-      "@layouts/*": [
-        "./src/layouts/*"
-      ]
+      "@scripts/*": ["./src/scripts/*"],
+      "@layouts/*": ["./src/layouts/*"]
     }
   }
 }
