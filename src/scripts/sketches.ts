@@ -1,4 +1,8 @@
-export const sketchModules = import.meta.glob("/src/sketches/**/*.sketch.ts");
+import type { Sketch } from "@scripts/mount-sketch";
+
+export const sketchModules = import.meta.glob<Sketch>(
+  "/src/sketches/**/*.sketch.ts",
+);
 
 function formatName(name: string) {
   return name

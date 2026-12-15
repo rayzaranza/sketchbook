@@ -16,10 +16,12 @@ const { sketch } = Astro.props;
   <div id="sketch-entry" data-path={sketch.path} hidden></div>
 
   <script>
+    import { mountSketch } from "@scripts/mount-sketch";
     import { sketchModules } from "../../scripts/sketches";
     const path = document.getElementById("sketch-entry")?.dataset.path;
     if (path && sketchModules[path]) {
-      void sketchModules[path]();
+      const sketch = await sketchModules[path]();
+      mountSketch(sketch);
     }
   </script>
 </SketchLayout>
