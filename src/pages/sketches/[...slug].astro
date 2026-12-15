@@ -1,0 +1,25 @@
+---
+import SketchLayout from "../../layouts/SketchLayout.astro";
+import { getSketches } from "../../scripts/sketches";
+
+export function getStaticPaths() {
+  return getSketches().map((sketch) => ({
+    params: { slug: sketch.slug },
+    props: { sketch },
+  }));
+}
+
+const { sketch } = Astro.props;
+---
+
+<SketchLayout title={sketch.title}>
+  <div id="sketch-entry" data-path={sketch.path} hidden></div>
+
+  <script>
+    import { sketchModules } from "../../scripts/sketches";
+    const path = document.getElementById("sketch-entry")?.dataset.path;
+    if (path && sketchModules[path]) {
+      void sketchModules[path]();
+    }
+  </script>
+</SketchLayout>

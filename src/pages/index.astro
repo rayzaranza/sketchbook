@@ -1,0 +1,26 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { getSketches } from "../scripts/sketches";
+
+const sketches = getSketches();
+---
+
+<Layout title="Sketchbook">
+  <main>
+    <h1>Sketchbook</h1>
+
+    <ul>
+      {sketches.map(({ slug, title }) => (
+        <li>
+          <a href={`/sketches/${slug}`}>{title}</a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Layout>
+
+<style>
+  main {
+    padding: var(--space-6);
+  }
+</style>
