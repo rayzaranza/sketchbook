@@ -12,6 +12,7 @@ const { title, folders } = Astro.props;
 <Layout title={title}>
   <main id="main">
     <div id="viewport" />
+
     <aside id="controls" aria-label="Sketch controls">
       <header>
         <small>
@@ -19,6 +20,10 @@ const { title, folders } = Astro.props;
         </small>
         <h1>{title}</h1>
       </header>
+
+      <button id="reset" type="button" disabled>
+        Reset
+      </button>
     </aside>
   </main>
 

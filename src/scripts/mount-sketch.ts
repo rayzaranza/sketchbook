@@ -1,4 +1,5 @@
 import p5 from "p5";
+import { restartSketch, restoreSketchState } from "./sketch-state";
 
 interface Sketch {
   setup?: () => void;
@@ -11,6 +12,7 @@ interface Sketch {
 
 export function mountSketch(sketch: Sketch) {
   const viewport = document.getElementById("viewport");
+  const resetButton = document.getElementById("reset");
 
   if (!viewport) {
     throw new Error("Sketch viewport not found.");
@@ -21,7 +23,15 @@ export function mountSketch(sketch: Sketch) {
       createCanvas(viewport.clientWidth, viewport.clientHeight).parent(
         viewport,
       );
+
       sketch.setup?.();
+
+      restoreSketchState();
+
+      if (resetButton instanceof HTMLButtonElement) {
+        resetButton.addEventListener("click", restartSketch);
+        resetButton.disabled = false;
+      }
 
       const observer = new ResizeObserver(() => {
         const w = viewport.clientWidth;
