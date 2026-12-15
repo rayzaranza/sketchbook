@@ -21,9 +21,7 @@ const groups = Object.groupBy(
         <ul>
           {entries?.map(({ slug, title }) => (
             <li>
-              <h2>
-                <a href={`/sketches/${slug}`}>{title}</a>
-              </h2>
+              <a href={`/sketches/${slug}`}>{title}</a>
             </li>
           ))}
         </ul>

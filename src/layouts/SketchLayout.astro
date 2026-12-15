@@ -15,7 +15,7 @@ const { title, folders } = Astro.props;
     <aside id="controls" aria-label="Sketch controls">
       <header>
         <small>
-          ← <a href="/">{folders.join(" / ")}</a>
+          ← <a href="/">{folders.join(" / ") || "Sketchbook"}</a>
         </small>
         <h1>{title}</h1>
       </header>
