@@ -1,0 +1,20 @@
+---
+import Layout from "./Layout.astro";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<Layout title={title}>
+  <main id="main">
+    <div id="viewport" />
+    <aside id="controls" aria-label="Sketch controls">
+      <h1>{title}</h1>
+    </aside>
+  </main>
+
+  <slot />
+</Layout>
