@@ -10,6 +10,14 @@
   "compilerOptions": {
     "types": [
       "p5/global"
-    ]
+    ],
+    "paths": {
+      "@scripts/*": [
+        "./src/scripts/*"
+      ],
+      "@layouts/*": [
+        "./src/layouts/*"
+      ]
+    }
   }
 }

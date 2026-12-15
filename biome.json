@@ -39,7 +39,8 @@
 		{
 			"includes": [
 				"src/sketches/**/*.ts",
-				"src/scripts/mount-sketch.ts"
+				"src/scripts/mount-sketch.ts",
+				"src/scripts/controls.ts"
 			],
 			"linter": {
 				"rules": {

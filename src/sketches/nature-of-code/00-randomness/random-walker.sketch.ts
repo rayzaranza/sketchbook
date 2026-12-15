@@ -1,20 +1,15 @@
-import { mountSketch } from "../../../scripts/mount-sketch";
+import { Slider } from "@scripts/controls";
+import { mountSketch } from "@scripts/mount-sketch";
 
-let stepSize: ReturnType<typeof createSlider>;
+let stepSize: Slider;
 
 function setup() {
   background(0);
-
-  const control = createDiv().class("control").parent("controls");
-  createElement("label", "Step size")
-    .attribute("for", "step-size")
-    .parent(control);
-
-  stepSize = createSlider(1, 20, 5, 1).id("step-size").parent(control);
+  stepSize = new Slider("Step Size", 1, 20, 5);
 }
 
 function draw() {
-  circle(random(width), random(height), Number(stepSize.value()));
+  circle(random(width), random(height), stepSize.value);
 }
 
 mountSketch({ setup, draw });
