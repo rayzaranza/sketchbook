@@ -38,7 +38,8 @@
 	"overrides": [
 		{
 			"includes": [
-				"src/sketches/**/*.ts"
+				"src/sketches/**/*.ts",
+				"src/scripts/mount-sketch.ts"
 			],
 			"linter": {
 				"rules": {

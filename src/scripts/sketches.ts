@@ -1,13 +1,23 @@
-export const sketchModules = import.meta.glob("/src/sketches/**/*.ts");
+export const sketchModules = import.meta.glob("/src/sketches/**/*.sketch.ts");
+
+function formatName(name: string) {
+  return name
+    .replaceAll("-", " ")
+    .replace(/\b[a-z]/g, (char) => char.toUpperCase());
+}
 
 export function getSketches() {
   return Object.keys(sketchModules)
     .sort()
     .map((path) => {
-      const slug = path.replace("/src/sketches/", "").replace(/\.ts$/, "");
-      const title = (slug.split("/").pop() ?? slug)
-        .replaceAll("-", " ")
-        .replace(/\b[a-z]/g, (char) => char.toUpperCase());
-      return { path, slug, title };
+      const slug = path
+        .replace("/src/sketches/", "")
+        .replace(/\.sketch\.ts$/, "");
+
+      const parts = slug.split("/");
+      const title = formatName(parts.pop() ?? slug);
+      const folders = parts.map(formatName);
+
+      return { path, slug, title, folders };
     });
 }

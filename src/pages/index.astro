@@ -3,24 +3,48 @@ import Layout from "../layouts/Layout.astro";
 import { getSketches } from "../scripts/sketches";
 
 const sketches = getSketches();
+
+const groups = Object.groupBy(
+  sketches,
+  ({ folders }) => folders.join(" / ") || "Experiments",
+);
 ---
 
 <Layout title="Sketchbook">
   <main>
     <h1>Sketchbook</h1>
 
-    <ul>
-      {sketches.map(({ slug, title }) => (
-        <li>
-          <a href={`/sketches/${slug}`}>{title}</a>
-        </li>
-      ))}
-    </ul>
+    {Object.entries(groups).map(([group, entries]) => (
+      <section>
+        <h2>{group}</h2>
+
+        <ul>
+          {entries?.map(({ slug, title }) => (
+            <li>
+              <h2>
+                <a href={`/sketches/${slug}`}>{title}</a>
+              </h2>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
   </main>
 </Layout>
 
 <style>
   main {
+    display: grid;
+    gap: var(--space-6);
     padding: var(--space-6);
+  }
+
+  section {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  h2 {
+    color: var(--color-text-muted);
   }
 </style>

@@ -1,4 +1,4 @@
-import { mountSketch } from "../../scripts/mount-sketch";
+import { mountSketch } from "../../../scripts/mount-sketch";
 
 let stepSize: ReturnType<typeof createSlider>;
 

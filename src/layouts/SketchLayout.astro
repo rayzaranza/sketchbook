@@ -3,18 +3,35 @@ import Layout from "./Layout.astro";
 
 interface Props {
   title: string;
+  folders: string[];
 }
 
-const { title } = Astro.props;
+const { title, folders } = Astro.props;
 ---
 
 <Layout title={title}>
   <main id="main">
     <div id="viewport" />
     <aside id="controls" aria-label="Sketch controls">
-      <h1>{title}</h1>
+      <header>
+        <small>
+          ← <a href="/">{folders.join(" / ")}</a>
+        </small>
+        <h1>{title}</h1>
+      </header>
     </aside>
   </main>
 
   <slot />
 </Layout>
+
+<style>
+  #controls small a {
+    text-decoration: none;
+  }
+
+  #controls small a:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+  }
+</style>

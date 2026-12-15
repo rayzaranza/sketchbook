@@ -7,7 +7,10 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "check": "astro check",
     "build": "astro build",
+    "lint": "biome check",
+    "format": "biome format --write",
     "preview": "astro preview",
     "astro": "astro"
   },
@@ -16,6 +19,8 @@
     "p5": "^2.4.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10"
+    "@astrojs/check": "^0.9.12",
+    "@biomejs/biome": "2.6.10",
+    "typescript": "^7.0.2"
   }
 }

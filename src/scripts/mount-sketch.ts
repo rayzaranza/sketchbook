@@ -23,7 +23,7 @@ export function mountSketch(sketch: Sketch) {
       );
       sketch.setup?.();
 
-      const obsorver = new ResizeObserver(() => {
+      const observer = new ResizeObserver(() => {
         const w = viewport.clientWidth;
         const h = viewport.clientHeight;
         if (w > 0 && h > 0 && (w !== width || h !== height)) {
@@ -31,7 +31,7 @@ export function mountSketch(sketch: Sketch) {
         }
       });
 
-      obsorver.observe(viewport);
+      observer.observe(viewport);
     },
   });
 
