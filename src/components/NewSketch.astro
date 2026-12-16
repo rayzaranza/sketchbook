@@ -43,12 +43,8 @@ const folders = directories();
 </script>
 
 <style>
-  #new-sketch, footer {
-    display: flex;
-    gap: var(--space-2);
-  }
-
   #new-sketch {
+    display: flex;
     gap: 0;
   }
 
@@ -61,34 +57,6 @@ const folders = directories();
     border-inline-start: none;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
-  }
-
-  dialog {
-    margin: auto;
-    inline-size: min(24rem, 92vw);
-    background: var(--color-surface);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    padding: var(--space-5);
-  }
-
-  dialog::backdrop {
-    background: rgb(0 0 0 / 60%);
-  }
-
-  form, label {
-    display: grid;
-    gap: var(--space-4);
-    min-inline-size: 0;
-  }
-
-  label {
-    gap: var(--space-1);
-  }
-
-  footer {
-    justify-content: end;
   }
 
   p {

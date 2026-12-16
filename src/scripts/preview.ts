@@ -1,4 +1,4 @@
-import { imageBlob, recordVideo, videoFormats } from "./media";
+import { imageBlob, recordVideo, videoFormats } from "./media.ts";
 
 export function previewSize(width: number, height: number) {
   const scale = Math.min(1, 640 / Math.max(width, height));

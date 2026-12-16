@@ -275,6 +275,37 @@
     opacity: 0.5;
   }
 
+  dialog {
+    margin: auto;
+    inline-size: min(24rem, 92vw);
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-5);
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+
+  dialog form,
+  dialog label {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  dialog label {
+    gap: var(--space-1);
+  }
+
+  dialog footer {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: end;
+  }
+
   fieldset {
     display: flex;
     flex-direction: column;

@@ -1,5 +1,6 @@
 import {
   download,
+  gifSeconds,
   imageBlob,
   recordGif,
   recordVideo,
@@ -14,9 +15,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
   const stop = document.querySelector<HTMLButtonElement>("#stop-recording");
   const status = document.getElementById("media-status");
   if (!dialog || !form || !launch || !cancel || !stop || !status) return;
-  const format: HTMLSelectElement = form.elements.namedItem(
-    "format",
-  ) as HTMLSelectElement;
+  const format = form.elements.namedItem("format") as HTMLSelectElement;
   const seconds = form.elements.namedItem("seconds") as HTMLInputElement;
   const submit = form.querySelector<HTMLButtonElement>("button[type=submit]");
   for (const type of videoFormats())
@@ -45,7 +44,10 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
           input.toggleAttribute("disabled", !shown);
       }
     }
-    seconds.max = gif ? "5" : "60";
+    const limit = gifSeconds(canvas.width, canvas.height);
+    const note = document.getElementById("gif-limit");
+    if (note) note.textContent = String(limit);
+    seconds.max = gif ? String(limit) : "60";
     if (seconds.valueAsNumber > Number(seconds.max))
       seconds.value = seconds.max;
     if (submit) submit.textContent = video || gif ? "Record" : "Download";
@@ -55,6 +57,14 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
     const dimensions = document.getElementById("dimensions");
     if (dimensions)
       dimensions.textContent = `${canvas.width} × ${canvas.height} px`;
+    const gif = format.querySelector<HTMLOptionElement>(
+      'option[value="image/gif"]',
+    );
+    if (gif) {
+      gif.disabled =
+        !globalThis.Worker || gifSeconds(canvas.width, canvas.height) < 1;
+      if (gif.disabled && gif.selected) format.value = "image/png";
+    }
     update();
     dialog.showModal();
   };
@@ -97,6 +107,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
     try {
       if (import.meta.env.DEV && cover) {
         const { capturePreview } = await import("./preview");
+        signal.throwIfAborted();
         await capturePreview(canvas, slug, signal, status, cancel);
         return;
       }

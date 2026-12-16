@@ -81,6 +81,7 @@ export async function recordVideo(
           context.clearRect(0, 0, canvas.width, canvas.height);
           context.drawImage(source, 0, 0, canvas.width, canvas.height);
         } catch (error) {
+          finish();
           reject(error);
         }
       };
@@ -100,6 +101,11 @@ export async function recordVideo(
   }
 }
 
+// Limit the worst-case encoded buffer while keeping the native pixel dimensions.
+export function gifSeconds(width: number, height: number) {
+  return Math.min(5, Math.floor(120_000_000 / (width * height * 10)));
+}
+
 export async function recordGif(
   source: HTMLCanvasElement,
   seconds: number,
@@ -108,7 +114,11 @@ export async function recordGif(
 ) {
   const { width, height } = source;
   const frames = seconds * 10;
-  if (width * height * frames > 120_000_000)
+  if (
+    !Number.isInteger(seconds) ||
+    seconds < 1 ||
+    seconds > gifSeconds(width, height)
+  )
     throw new Error("GIF too large. Choose a shorter duration or video.");
   const context = source.getContext("2d");
   if (!context) throw new Error("GIF needs a 2D sketch.");
@@ -124,7 +134,9 @@ export async function recordGif(
         try {
           started = performance.now();
           const image = context.getImageData(0, 0, width, height);
-          status.textContent = `GIF · ${++index} / ${frames} frames`;
+          if (index % 10 === 0)
+            status.textContent = `Recording GIF · ${index / 10 + 1} / ${seconds}s`;
+          index++;
           worker.postMessage({ image, last: index === frames }, [
             image.data.buffer,
           ]);

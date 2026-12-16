@@ -139,6 +139,8 @@ const groups = Object.groupBy(
       center / 16px 16px var(--color-surface);
   }
 
+  .cover :global(video[hidden]) { display: none; }
+
   .cover img, .cover :global(video) {
     position: absolute;
     inset: 0;
