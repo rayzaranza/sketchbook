@@ -13,7 +13,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
   const launch = document.querySelector<HTMLButtonElement>("#export");
   const cancel = document.querySelector<HTMLButtonElement>("#cancel-recording");
   const stop = document.querySelector<HTMLButtonElement>("#stop-recording");
-  const status = document.getElementById("media-status");
+  const status = document.getElementById("action-status");
   if (!dialog || !form || !launch || !cancel || !stop || !status) return;
   const format = form.elements.namedItem("format") as HTMLSelectElement;
   const seconds = form.elements.namedItem("seconds") as HTMLInputElement;

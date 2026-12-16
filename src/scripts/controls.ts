@@ -1,6 +1,10 @@
 import type p5 from "p5";
 import { registerControl } from "./sketch-state";
 
+// A sketch importing controls needs the sidebar before createCanvas measures it.
+// mountSketch checks the resulting control list after setup.
+document.getElementById("controls")?.removeAttribute("hidden");
+
 export interface ControlOptions {
   id?: string;
 }

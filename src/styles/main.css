@@ -62,18 +62,21 @@
 @layer layout {
   #main {
     display: grid;
-    grid-template-areas: "viewport controls";
-    grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
 
-    block-size: 100dvh;
+    min-block-size: 0;
     gap: var(--space-4);
     padding: var(--space-4);
   }
 
-  #viewport {
-    grid-area: viewport;
+  @media (width > 48rem) {
+    #main:has(#controls:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+    }
+  }
 
+  #viewport {
     position: relative;
 
     min-inline-size: 0;
@@ -91,9 +94,7 @@
     display: block;
   }
 
-  #controls {
-    grid-area: controls;
-
+  #controls:not([hidden]) {
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
@@ -104,15 +105,6 @@
     padding-inline: var(--space-5);
     padding-block: var(--space-2);
     overflow-y: auto;
-  }
-
-  #controls small a {
-    text-decoration: none;
-  }
-
-  #controls small a:hover {
-    color: var(--color-text);
-    text-decoration: underline;
   }
 
   #controls label:has(> input[type="checkbox"]) {
@@ -133,23 +125,23 @@
 
   @media (max-width: 48rem) {
     #main {
-      grid-template-areas:
-        "viewport"
-        "controls";
+      grid-template-rows: auto;
+      align-content: start;
+    }
 
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto;
-
-      block-size: auto;
-      min-block-size: 100dvh;
+    #main:has(#controls[hidden]) {
+      grid-template-rows: 1fr;
     }
 
     #viewport {
-      block-size: 55svh;
       min-block-size: 16rem;
     }
 
-    #controls {
+    #main:has(#controls:not([hidden])) #viewport {
+      block-size: 55svh;
+    }
+
+    #controls:not([hidden]) {
       overflow: visible;
     }
   }
@@ -158,13 +150,6 @@
 @layer controls {
   #control-list {
     display: contents;
-  }
-
-  .sketch-actions {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: var(--space-2);
   }
 
   .control {
@@ -257,7 +242,10 @@
     font-weight: 500;
   }
 
-  .sketch-actions button {
+  #restart,
+  #reset-parameters,
+  #more-actions,
+  :where(#media-actions > div) > button {
     min-block-size: 30px;
     padding: var(--space-1) var(--space-2);
     font-size: 0.8125rem;

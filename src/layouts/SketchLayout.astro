@@ -1,6 +1,7 @@
 ---
 import MediaActions from "../components/MediaActions.astro";
 import OpenSketch from "../components/OpenSketch.astro";
+import Topbar from "../components/Topbar.astro";
 import Layout from "./Layout.astro";
 
 interface Props {
@@ -9,37 +10,98 @@ interface Props {
 }
 
 const { title, folders } = Astro.props;
+const slug = Astro.params.slug ?? "";
+const context = slug.startsWith("lab/")
+  ? ["Experiments"]
+  : slug.startsWith("nature-of-code/")
+    ? ["The Nature of Code", ...folders.slice(1, 2)]
+    : ["Other sketches", ...folders];
 ---
 
 <Layout title={title}>
-  <main id="main">
-    <div id="viewport" />
-
-    <aside id="controls" aria-label="Sketch controls">
-      <header>
-        <small>
-          ← <a href="/">{folders.join(" / ") || "Sketchbook"}</a>
-        </small>
+  <div class="sketch-page">
+    <Topbar>
+      <div class="path">
+        <a href="/">Sketchbook</a>
+        {context.map((name) => <span>{name}</span>)}
         <h1>{title}</h1>
-        {import.meta.env.DEV && <OpenSketch />}
-      </header>
-
-      <MediaActions />
-
-      <div id="control-list"></div>
-
-      <div class="sketch-actions">
-        <button id="restart" type="button" disabled>Restart</button>
-        <button id="reset-parameters" type="button" hidden disabled>Reset all</button>
       </div>
-    </aside>
-  </main>
+      <Fragment slot="actions">
+        <button id="restart" type="button" disabled>Restart</button>
+        <MediaActions />
+        {import.meta.env.DEV && <OpenSketch />}
+        <p id="action-status" role="status"></p>
+      </Fragment>
+    </Topbar>
 
+    <main id="main">
+      <div id="viewport" />
+      <aside id="controls" aria-labelledby="parameters" hidden>
+        <h2 id="parameters">Parameters</h2>
+        <div id="control-list"></div>
+        <button id="reset-parameters" type="button" hidden disabled>Reset all</button>
+      </aside>
+    </main>
+  </div>
   <slot />
 </Layout>
 
 <style>
-  header h1 {
-    margin-block-start: 1rem;
+  .sketch-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    block-size: 100dvh;
+  }
+
+  /* Feedback must never change the canvas size during capture. */
+  #action-status {
+    position: absolute;
+    inset-inline: var(--space-4);
+    inset-block-end: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    line-height: var(--space-4);
+    text-align: end;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 1rem;
+  }
+
+  .path a {
+    text-decoration: none;
+  }
+
+  .path a:is(:hover, :focus-visible) {
+    color: var(--color-text);
+    text-decoration: underline;
+  }
+
+  .path :is(span, h1)::before {
+    content: "/" / "";
+    margin-inline-end: var(--space-3);
+    font-size: 1rem;
+    color: var(--color-text-muted);
+  }
+
+  h1 {
+    color: var(--color-text);
+  }
+
+  @media (max-width: 48rem) {
+    .sketch-page {
+      block-size: auto;
+      min-block-size: 100dvh;
+      grid-template-rows: auto 1fr;
+    }
   }
 </style>

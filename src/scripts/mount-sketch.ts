@@ -27,11 +27,17 @@ export function mountSketch(sketch: Sketch, slug: string) {
 
   Object.assign(window, sketch, {
     async setup() {
+      // Wait for the topbar to settle before sizing an accumulating sketch.
+      await document.fonts.ready;
       beginSketchState(slug, import.meta.env.DEV);
       createCanvas(viewport.clientWidth, viewport.clientHeight);
 
       await sketch.setup?.();
-      const hasControls = finishSketchState();
+      const hasParameters = finishSketchState();
+      // Standalone buttons are controls but have no resettable state.
+      const controls = document.getElementById("controls");
+      if (controls)
+        controls.hidden = !controls.querySelector("#control-list > *");
       const canvas = drawingContext.canvas;
       if (canvas instanceof HTMLCanvasElement) initMedia(canvas, slug);
 
@@ -40,7 +46,7 @@ export function mountSketch(sketch: Sketch, slug: string) {
         restartButton.disabled = false;
       }
 
-      if (hasControls && resetButton instanceof HTMLButtonElement) {
+      if (hasParameters && resetButton instanceof HTMLButtonElement) {
         resetButton.addEventListener("click", resetParameters);
         resetButton.hidden = false;
       }

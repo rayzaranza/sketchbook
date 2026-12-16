@@ -44,6 +44,8 @@ export function draw() {
 
 The shared controls module provides `Slider`, `Checkbox`, `ColorPicker`, `NumberInput` and `button()`.
 
+The **Parameters** sidebar appears only for sketches that create controls. Import controls at the top of the sketch and create them in `setup()` so the canvas starts at the right size. Conditional or dynamic imports can cause a resize when setup finishes.
+
 Control values persist across code changes and reloads during development. An individual reset restores just that control; **Restart** starts the sketch again with its current parameters, and **Reset all** restores the defaults and restarts the sketch.
 
 ### Capturing results
@@ -58,7 +60,7 @@ Video recording runs in real time. Available formats and recording performance d
 
 Creating sketches, opening their source in VS Code, capturing gallery previews and deleting sketches are available only on the development server. Opening source files requires the `code` command to be available in the local environment.
 
-**Delete sketch** removes the sketch file, its generated preview and its saved parameters after confirmation. Uncommitted files may not be recoverable. Auxiliary files are left untouched.
+Use the **More sketch actions** (•••) button in the top bar to open the source in VS Code or delete the sketch. **Delete sketch** removes the sketch file, its generated preview and its saved parameters after confirmation. Uncommitted files may not be recoverable. Auxiliary files are left untouched.
 
 The gallery, sketch controls and media exports also work in the static production build.
 

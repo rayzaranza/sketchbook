@@ -169,7 +169,7 @@ export function initEditor() {
   const slug = document.getElementById("sketch-entry")?.dataset.slug;
   if (!slug) return;
   const button = element<HTMLButtonElement>("#open-sketch");
-  const status = element<HTMLElement>("#editor-status");
+  const status = element<HTMLElement>("#action-status");
   const path = `src/sketches/${slug}.sketch.ts`;
   async function open() {
     button.disabled = true;
@@ -182,6 +182,14 @@ export function initEditor() {
       button.disabled = false;
     }
   }
+  const actions = element<HTMLElement>("#authoring");
+  actions.addEventListener(
+    "click",
+    (event) => {
+      if (event.target instanceof HTMLButtonElement) actions.hidePopover();
+    },
+    { capture: true },
+  );
   button.onclick = open;
   const remove = document.querySelector<HTMLButtonElement>("#delete-sketch");
   if (remove?.dataset.version)

@@ -1,4 +1,5 @@
 ---
+import Topbar from "../components/Topbar.astro";
 import NewSketch from "../components/NewSketch.astro";
 import Layout from "@layouts/Layout.astro";
 import { previewFor } from "@scripts/gallery.mjs";
@@ -26,12 +27,13 @@ const collections = [
 ---
 
 <Layout title="Sketchbook">
-  <main>
-    <header>
-      <h1>Sketchbook</h1>
+  <Topbar>
+    <h1>Sketchbook</h1>
+    <Fragment slot="actions">
       {import.meta.env.DEV && <NewSketch />}
-    </header>
-
+    </Fragment>
+  </Topbar>
+  <main>
     {collections.map(({ title, groups }) => (
       <section>
         <h2>{title}</h2>
@@ -118,15 +120,8 @@ const collections = [
     }
   }
 
-  header, section:last-of-type:nth-of-type(odd) {
+  section:last-of-type:nth-of-type(odd) {
     grid-column: 1 / -1;
-  }
-
-  header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    flex-wrap: wrap;
   }
 
   section {
