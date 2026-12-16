@@ -1,55 +1,99 @@
-type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+type ControlValue = number | boolean | string;
 
-interface ControlState {
-  value: string;
-  checked?: boolean;
+let storageKey: string;
+let durable: boolean;
+let ready = false;
+let stored: string | null;
+let saved: Record<string, unknown>;
+const registered = new Set<string>();
+const overrides = new Map<string, ControlValue>();
+
+function storage() {
+  return durable ? localStorage : sessionStorage;
 }
 
-const storageKey = `sketch-state:${location.pathname}`;
+export function beginSketchState(slug: string, development: boolean) {
+  storageKey = `sketchbook:controls:v1:${slug}`;
+  durable = development;
+  ready = false;
+  registered.clear();
+  overrides.clear();
+  stored = null;
+  saved = {};
 
-function getControls() {
-  return document.querySelectorAll<Control>(
-    '#controls input:not([type="file"]), #controls select, #controls textarea',
+  try {
+    stored = storage().getItem(storageKey);
+    const data = stored && JSON.parse(stored);
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      saved = data;
+    }
+  } catch {
+    // Invalid JSON or blocked storage. Start with the sketch defaults.
+  }
+}
+
+function persist(value: string | null) {
+  if (stored === value) return;
+
+  try {
+    if (value === null) {
+      storage().removeItem(storageKey);
+    } else {
+      storage().setItem(storageKey, value);
+    }
+    stored = value;
+  } catch {
+    // Controls still work in memory when storage is unavailable.
+  }
+}
+
+function saveOverrides() {
+  persist(
+    overrides.size ? JSON.stringify(Object.fromEntries(overrides)) : null,
   );
 }
 
-export function restartSketch() {
-  const state: ControlState[] = Array.from(getControls()).map((control) => ({
-    value: control.value,
-    checked: control instanceof HTMLInputElement ? control.checked : undefined,
-  }));
-
-  sessionStorage.setItem(storageKey, JSON.stringify(state));
-  location.reload();
-}
-
-export function restoreSketchState() {
-  const stored = sessionStorage.getItem(storageKey);
-  if (!stored) {
+export function registerControl(key: string) {
+  if (registered.has(key)) {
+    if (durable) {
+      console.warn(
+        `Duplicate control "${key}". Use a unique id to persist it.`,
+      );
+    }
     return;
   }
 
-  sessionStorage.removeItem(storageKey);
+  registered.add(key);
+  return {
+    saved: saved[key],
+    update(value: ControlValue | undefined) {
+      if (overrides.get(key) === value) return;
+      if (value === undefined) {
+        overrides.delete(key);
+      } else {
+        overrides.set(key, value);
+      }
+      if (ready && durable) saveOverrides();
+    },
+  };
+}
 
-  const state = JSON.parse(stored) as ControlState[];
-  const controls = getControls();
+// Commit only after setup succeeds, including setters and obsolete key removal.
+export function finishSketchState() {
+  ready = true;
+  saved = {};
+  if (durable) saveOverrides();
+  else persist(null);
+  return registered.size > 0;
+}
 
-  controls.forEach((control, index) => {
-    const saved = state[index];
-    if (!saved) {
-      return;
-    }
+export function restartSketch() {
+  saveOverrides();
+  location.reload();
+}
 
-    control.value = saved.value;
-
-    if (control instanceof HTMLInputElement && saved.checked !== undefined) {
-      control.checked = saved.checked;
-    }
-  });
-
-  controls.forEach((control, index) => {
-    if (state[index]) {
-      control.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-  });
+export function resetParameters() {
+  overrides.clear();
+  persist(null);
+  location.reload();
 }

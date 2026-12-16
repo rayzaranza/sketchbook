@@ -1,8 +1,13 @@
 import p5 from "p5";
-import { restartSketch, restoreSketchState } from "./sketch-state";
+import {
+  beginSketchState,
+  finishSketchState,
+  resetParameters,
+  restartSketch,
+} from "./sketch-state";
 
 export interface Sketch {
-  setup?: () => void;
+  setup?: () => void | Promise<void>;
   draw?: () => void;
   mousePressed?: () => void;
   mouseReleased?: () => void;
@@ -10,29 +15,31 @@ export interface Sketch {
   keyReleased?: () => void;
 }
 
-export function mountSketch(sketch: Sketch) {
+export function mountSketch(sketch: Sketch, slug: string) {
   const viewport = document.getElementById("viewport");
-  const resetButton = document.getElementById("reset");
+  const restartButton = document.getElementById("restart");
+  const resetButton = document.getElementById("reset-parameters");
 
   if (!viewport) {
     throw new Error("Sketch viewport not found.");
   }
 
   Object.assign(window, sketch, {
-    setup() {
-      console.log(
-        "viewport.clientWidth, viewport.clientHeight: ",
-        viewport.clientWidth,
-        viewport.clientHeight,
-      );
+    async setup() {
+      beginSketchState(slug, import.meta.env.DEV);
       createCanvas(viewport.clientWidth, viewport.clientHeight);
 
-      sketch.setup?.();
-      restoreSketchState();
+      await sketch.setup?.();
+      const hasControls = finishSketchState();
 
-      if (resetButton instanceof HTMLButtonElement) {
-        resetButton.addEventListener("click", restartSketch);
-        resetButton.disabled = false;
+      if (restartButton instanceof HTMLButtonElement) {
+        restartButton.addEventListener("click", restartSketch);
+        restartButton.disabled = false;
+      }
+
+      if (hasControls && resetButton instanceof HTMLButtonElement) {
+        resetButton.addEventListener("click", resetParameters);
+        resetButton.hidden = false;
       }
 
       const observer = new ResizeObserver(() => {

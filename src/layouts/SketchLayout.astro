@@ -21,9 +21,12 @@ const { title, folders } = Astro.props;
         <h1>{title}</h1>
       </header>
 
-      <button id="reset" type="button" disabled>
-        Reset
-      </button>
+      <div id="control-list"></div>
+
+      <div class="sketch-actions">
+        <button id="restart" type="button" disabled>Restart</button>
+        <button id="reset-parameters" type="button" hidden disabled>Reset all</button>
+      </div>
     </aside>
   </main>
 
