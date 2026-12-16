@@ -9,16 +9,19 @@ type ColorPickerElement = p5.Element & {
   color(): p5.Color;
 };
 
-function createControl(label: string) {
+function createControl(label: string, valueDisplay?: p5.Element) {
   const container = createElement("label").class("control").parent("controls");
+  const header = createSpan("").class("control-header").parent(container);
 
-  createSpan(label).parent(container);
+  createSpan(label).parent(header);
+  valueDisplay?.parent(header);
 
   return container;
 }
 
 export class Slider {
   readonly element: ReturnType<typeof createSlider>;
+  private readonly display: ReturnType<typeof createSpan>;
 
   constructor(
     label: string,
@@ -27,8 +30,22 @@ export class Slider {
     value: number,
     step = 1,
   ) {
+    this.display = createSpan("");
+    this.display.class("control-value");
+    this.display.attribute("aria-hidden", "true");
+
     this.element = createSlider(min, max, value, step);
-    this.element.parent(createControl(label));
+    this.element.parent(createControl(label, this.display));
+
+    this.element.elt.addEventListener("input", () => {
+      this.updateDisplay();
+    });
+
+    this.updateDisplay();
+  }
+
+  private updateDisplay() {
+    this.display.elt.textContent = String(this.value);
   }
 
   get value(): number {
@@ -37,6 +54,7 @@ export class Slider {
 
   set value(value: number) {
     this.element.value(value);
+    this.updateDisplay();
   }
 }
 

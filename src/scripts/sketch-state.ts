@@ -30,17 +30,26 @@ export function restoreSketchState() {
   }
 
   sessionStorage.removeItem(storageKey);
-  const state = JSON.parse(stored) as ControlState[];
 
-  getControls().forEach((control, index) => {
+  const state = JSON.parse(stored) as ControlState[];
+  const controls = getControls();
+
+  controls.forEach((control, index) => {
     const saved = state[index];
     if (!saved) {
       return;
     }
 
     control.value = saved.value;
+
     if (control instanceof HTMLInputElement && saved.checked !== undefined) {
       control.checked = saved.checked;
+    }
+  });
+
+  controls.forEach((control, index) => {
+    if (state[index]) {
+      control.dispatchEvent(new Event("input", { bubbles: true }));
     }
   });
 }
