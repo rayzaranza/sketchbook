@@ -1,48 +1,147 @@
 ---
+import NewSketch from "../components/NewSketch.astro";
 import Layout from "@layouts/Layout.astro";
+import { previewFor } from "@scripts/gallery.mjs";
 import { getSketches } from "@scripts/sketches";
 
-const sketches = getSketches();
-
 const groups = Object.groupBy(
-  sketches,
+  getSketches(),
   ({ folders }) => folders.join(" / ") || "Experiments",
 );
 ---
 
 <Layout title="Sketchbook">
   <main>
-    <h1>Sketchbook</h1>
+    <header>
+      <h1>Sketchbook</h1>
+      {import.meta.env.DEV && <NewSketch />}
+    </header>
 
     {Object.entries(groups).map(([group, entries]) => (
       <section>
         <h2>{group}</h2>
-
-        <ul>
-          {entries?.map(({ slug, title }) => (
-            <li>
-              <a href={`/sketches/${slug}`}>{title}</a>
-            </li>
-          ))}
+        <ul role="list">
+          {entries?.map(({ slug, title }) => {
+            const preview = previewFor(slug);
+            return (
+              <li>
+                <a href={`/sketches/${slug}`}>
+                  <span class="cover" aria-hidden="true">
+                    {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
+                    {preview?.video && <video data-clip={preview.video} muted loop playsinline></video>}
+                  </span>
+                  {title}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </section>
     ))}
   </main>
 </Layout>
 
+<script>
+  if ("IntersectionObserver" in window) {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const visible = new Set<HTMLVideoElement>();
+
+    function sync(video: HTMLVideoElement) {
+      if (!visible.has(video) || document.hidden || reduced.matches) {
+        video.pause();
+        video.removeAttribute("data-playing");
+        return;
+      }
+      const clip = video.dataset.clip;
+      if (!clip || !video.paused) return;
+      video.muted = true;
+      if (!video.hasAttribute("src")) video.src = clip;
+      video.play().catch(() => video.removeAttribute("data-playing"));
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const video = entry.target;
+        if (!(video instanceof HTMLVideoElement)) continue;
+        if (entry.isIntersecting) visible.add(video);
+        else visible.delete(video);
+        sync(video);
+      }
+    });
+
+    for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip]")) {
+      video.onplaying = () => video.toggleAttribute("data-playing", !video.paused);
+      video.onerror = () => video.removeAttribute("data-playing");
+      observer.observe(video);
+    }
+    const refresh = () => visible.forEach(sync);
+    reduced.addEventListener("change", refresh);
+    document.addEventListener("visibilitychange", refresh);
+  }
+
+  import.meta.hot?.on("sketchbook:preview", () => {
+    if (!document.querySelector("dialog[open], #quick-create:disabled")) location.reload();
+  });
+</script>
+
 <style>
   main {
     display: grid;
     gap: var(--space-6);
-    padding: var(--space-6);
+    padding: clamp(var(--space-4), 4vw, var(--space-6));
   }
 
-  section {
-    display: grid;
-    gap: var(--space-2);
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
   }
 
   h2 {
+    margin-block-end: var(--space-3);
     color: var(--color-text-muted);
+    font-size: 1rem;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-5);
+  }
+
+  a {
+    display: grid;
+    gap: var(--space-2);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .cover {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background: black;
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .cover:empty {
+    background: radial-gradient(var(--color-border) 1px, transparent 1px)
+      center / 16px 16px var(--color-surface);
+  }
+
+  .cover video:not([data-playing]) { opacity: 0; }
+
+  .cover img, .cover video {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
   }
 </style>

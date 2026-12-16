@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   beginSketchState,
+  clearSketchState,
   finishSketchState,
   registerControl,
 } from "../src/scripts/sketch-state.ts";
@@ -76,4 +77,25 @@ test("production consumes the restart snapshot only after successful setup", () 
   finishSketchState();
   control.update(2);
   assert.equal(data.has(key), false);
+});
+
+test("deletion clears only the selected sketch and does not revive stale controls", () => {
+  const local = mockStorage("localStorage");
+  const session = mockStorage("sessionStorage");
+  for (const storage of [local, session]) {
+    storage.set(key, '{"range:A":42}');
+    storage.set(`${key}-other`, "keep");
+  }
+  beginSketchState("example", true);
+  const old = registerControl("range:A");
+  finishSketchState();
+  old.update(42);
+  clearSketchState("example");
+  old.update(9);
+  for (const storage of [local, session]) {
+    assert.equal(storage.has(key), false);
+    assert.equal(storage.get(`${key}-other`), "keep");
+  }
+  beginSketchState("example", true);
+  assert.equal(registerControl("range:A").saved, undefined);
 });

@@ -1,4 +1,6 @@
 ---
+import MediaActions from "../components/MediaActions.astro";
+import OpenSketch from "../components/OpenSketch.astro";
 import Layout from "./Layout.astro";
 
 interface Props {
@@ -19,7 +21,10 @@ const { title, folders } = Astro.props;
           ← <a href="/">{folders.join(" / ") || "Sketchbook"}</a>
         </small>
         <h1>{title}</h1>
+        {import.meta.env.DEV && <OpenSketch />}
       </header>
+
+      <MediaActions />
 
       <div id="control-list"></div>
 

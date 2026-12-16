@@ -1,3 +1,94 @@
 # Sketchbook
 
-🦆
+A personal creative coding sketchbook for studying [The Nature of Code](https://natureofcode.com/) and exploring generative art, simulations and other experiments with p5.js.
+
+Built with Astro, p5.js 2, TypeScript and CSS.
+
+## Getting started
+
+Use the Node.js version specified in `package.json` and install dependencies with pnpm.
+
+```sh
+pnpm install
+pnpm dev
+```
+
+Open [localhost:4444](http://localhost:4444).
+
+## Sketches
+
+Create a sketch from the home page using **New sketch**. The default action creates an untitled experiment in `lab/`, opens the live preview and tries to open the source in VS Code. Use the dropdown to choose a name and directory instead.
+
+Sketches can also be created manually anywhere under `src/sketches/`. Files ending in `.sketch.ts` are discovered automatically, including while the development server is running.
+
+Each sketch exports p5 lifecycle functions. The canvas is created and resized by the Sketchbook, so individual sketches do not need to call `createCanvas()`.
+
+```ts
+import { Slider } from "@scripts/controls";
+
+let size: Slider;
+
+export function setup() {
+  size = new Slider("Size", 10, 200, 80);
+}
+
+export function draw() {
+  background(25);
+  noStroke();
+  fill(255);
+  circle(mouseX, mouseY, size.value);
+}
+```
+
+### Controls
+
+The shared controls module provides `Slider`, `Checkbox`, `ColorPicker`, `NumberInput` and `button()`.
+
+Control values persist across code changes and reloads during development. An individual reset restores just that control; **Restart** starts the sketch again with its current parameters, and **Reset all** restores the defaults and restarts the sketch.
+
+### Capturing results
+
+- **Capture preview** requires WebP encoding and generates a lightweight poster. Looping sketches also get a short video when recording is supported. Captures are saved to `public/previews/<slug>.preview/`.
+- **Export** saves an image, GIF or video as a normal browser download, using the available canvas resolution and supported capture formats.
+- Animated gallery previews play automatically while visible, pause offscreen and respect reduced-motion preferences.
+
+Video recording runs in real time. Available formats and recording performance depend on the browser and the sketch.
+
+### Local authoring
+
+Creating sketches, opening their source in VS Code, capturing gallery previews and deleting sketches are available only on the development server. Opening source files requires the `code` command to be available in the local environment.
+
+**Delete sketch** removes the sketch file, its generated preview and its saved parameters after confirmation. Uncommitted files may not be recoverable. Auxiliary files are left untouched.
+
+The gallery, sketch controls and media exports also work in the static production build.
+
+## Project structure
+
+```text
+src/
+  sketches/
+    lab/             Free experiments
+    nature-of-code/  Exercises organized by chapter
+  scripts/           Shared sketch runtime and controls
+  components/        Interface components
+  layouts/           Page layouts
+  pages/             Gallery and sketch routes
+  styles/            Global styles
+integrations/
+  local-authoring/   Development-only filesystem operations
+public/
+  previews/          Generated gallery covers
+tests/              Regression tests
+```
+
+## Commands
+
+| Command        | Description                  |
+| -------------- | ---------------------------- |
+| `pnpm dev`     | Start the development server |
+| `pnpm check`   | Check Astro and TypeScript   |
+| `pnpm lint`    | Run Biome checks             |
+| `pnpm format`  | Format source files          |
+| `pnpm test`    | Run regression tests         |
+| `pnpm build`   | Generate the static site     |
+| `pnpm preview` | Preview the production build |

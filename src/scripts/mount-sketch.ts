@@ -1,4 +1,5 @@
 import p5 from "p5";
+import { initMedia } from "./media-actions";
 import {
   beginSketchState,
   finishSketchState,
@@ -31,6 +32,8 @@ export function mountSketch(sketch: Sketch, slug: string) {
 
       await sketch.setup?.();
       const hasControls = finishSketchState();
+      const canvas = drawingContext.canvas;
+      if (canvas instanceof HTMLCanvasElement) initMedia(canvas, slug);
 
       if (restartButton instanceof HTMLButtonElement) {
         restartButton.addEventListener("click", restartSketch);

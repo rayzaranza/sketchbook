@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "test": "node --test tests/*.test.mjs",
     "check": "astro check",
     "build": "astro build",
     "lint": "biome check",
@@ -16,6 +17,7 @@
   },
   "dependencies": {
     "astro": "^7.4.14",
+    "gifenc": "^1.0.3",
     "p5": "^2.4.0"
   },
   "devDependencies": {

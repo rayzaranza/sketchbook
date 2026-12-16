@@ -1,7 +1,10 @@
 // @ts-check
+
 import { defineConfig, fontProviders } from "astro/config";
+import authoring from "./integrations/local-authoring/index.mjs";
 
 export default defineConfig({
+  integrations: [authoring],
   fonts: [
     {
       provider: fontProviders.local(),
