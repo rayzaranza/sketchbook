@@ -2,12 +2,27 @@
 import NewSketch from "../components/NewSketch.astro";
 import Layout from "@layouts/Layout.astro";
 import { previewFor } from "@scripts/gallery.mjs";
-import { getSketches } from "@scripts/sketches";
+import { formatName, getSketches } from "@scripts/sketches";
 
-const groups = Object.groupBy(
-  getSketches(),
-  ({ folders }) => folders.join(" / ") || "Experiments",
-);
+const { lab = [], book = [], other = [] } = Object.groupBy(getSketches(), ({ slug }) => {
+  if (slug.startsWith("lab/")) return "lab";
+  if (slug.startsWith("nature-of-code/")) return "book";
+  return "other";
+});
+
+const chapters = Map.groupBy(book, ({ slug }) => {
+  const parts = slug.split("/");
+  return parts.length > 2 ? parts[1] : "";
+});
+
+const collections = [
+  { title: "Experiments", groups: [{ chapter: "", entries: lab }] },
+  {
+    title: "The Nature of Code",
+    groups: Array.from(chapters, ([chapter, entries]) => ({ chapter, entries })),
+  },
+  { title: "Other sketches", groups: [{ chapter: "", entries: other }] },
+].filter(({ groups }) => groups.some(({ entries }) => entries.length));
 ---
 
 <Layout title="Sketchbook">
@@ -17,25 +32,30 @@ const groups = Object.groupBy(
       {import.meta.env.DEV && <NewSketch />}
     </header>
 
-    {Object.entries(groups).map(([group, entries]) => (
+    {collections.map(({ title, groups }) => (
       <section>
-        <h2>{group}</h2>
-        <ul role="list">
-          {entries?.map(({ slug, title }) => {
-            const preview = previewFor(slug);
-            return (
-              <li>
-                <a href={`/sketches/${slug}`}>
-                  <span class="cover" aria-hidden="true">
-                    {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
-                    {preview?.video && <video data-clip={preview.video} muted loop playsinline></video>}
-                  </span>
-                  {title}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+        <h2>{title}</h2>
+        {groups.map(({ chapter, entries }) => (
+          <div>
+            {chapter && <h3>{formatName(chapter)}</h3>}
+            <ul role="list">
+              {entries.map(({ slug, title }) => {
+                const preview = previewFor(slug);
+                return (
+                  <li>
+                    <a href={`/sketches/${slug}`}>
+                      <span class="cover" aria-hidden="true">
+                        {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
+                        {preview?.video && <video data-clip={preview.video} muted loop playsinline></video>}
+                      </span>
+                      {title}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </section>
     ))}
   </main>
@@ -87,8 +107,19 @@ const groups = Object.groupBy(
 <style>
   main {
     display: grid;
+    align-items: start;
     gap: var(--space-6);
     padding: clamp(var(--space-4), 4vw, var(--space-6));
+  }
+
+  @media (min-width: 60rem) {
+    main {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  header, section:last-of-type:nth-of-type(odd) {
+    grid-column: 1 / -1;
   }
 
   header {
@@ -98,7 +129,19 @@ const groups = Object.groupBy(
     flex-wrap: wrap;
   }
 
+  section {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
   h2 {
+    font-size: 1.3rem;
+  }
+
+  h3 {
+    font-weight: 400;
     margin-block-end: var(--space-3);
     color: var(--color-text-muted);
     font-size: 1rem;
@@ -106,7 +149,7 @@ const groups = Object.groupBy(
 
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
     gap: var(--space-5);
   }
 
