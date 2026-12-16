@@ -12,5 +12,11 @@
   },
   "[json]": {
     "editor.defaultFormatter": "biomejs.biome"
-  }
+  },
+  "autoSnippet.snippets": [
+    {
+      "pattern": "**/*.sketch.ts",
+      "snippet": "Sketch"
+    }
+  ]
 }

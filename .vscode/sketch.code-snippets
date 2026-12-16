@@ -1,0 +1,16 @@
+{
+  "Sketch": {
+    "scope": "typescript",
+    "include": "**/*.sketch.ts",
+    "prefix": "sketch",
+    "isFileTemplate": true,
+    "description": "Create a p5 sketch",
+    "body": [
+      "export function setup() {",
+      "  $0",
+      "}",
+      "",
+      "export function draw() {}"
+    ]
+  }
+}
