@@ -156,6 +156,17 @@
 }
 
 @layer controls {
+  #control-list {
+    display: contents;
+  }
+
+  .sketch-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
   .control {
     display: flex;
     flex-direction: column;
@@ -164,9 +175,30 @@
 
   .control-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  .control-header > :first-child {
+    margin-inline-end: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .control-reset {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 24px;
+    min-block-size: 24px;
+    padding: 0;
+    color: var(--color-text-muted);
+    background: transparent;
+    border: 0;
+  }
+
+  .control-reset:focus-visible,
+  .control-reset:hover:not(:disabled) {
+    color: var(--color-text);
   }
 
   .control-value {
@@ -223,6 +255,15 @@
 
   button {
     font-weight: 500;
+  }
+
+  .sketch-actions button {
+    min-block-size: 30px;
+    padding: var(--space-1) var(--space-2);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+    border-color: var(--color-border);
   }
 
   button:hover:not(:disabled) {
