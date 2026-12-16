@@ -1,12 +1,11 @@
 ---
 import NewSketch from "../components/NewSketch.astro";
 import Layout from "@layouts/Layout.astro";
+import { previewFor } from "@scripts/gallery.mjs";
 import { getSketches } from "@scripts/sketches";
 
-const sketches = getSketches();
-
 const groups = Object.groupBy(
-  sketches,
+  getSketches(),
   ({ folders }) => folders.join(" / ") || "Experiments",
 );
 ---
@@ -21,24 +20,79 @@ const groups = Object.groupBy(
     {Object.entries(groups).map(([group, entries]) => (
       <section>
         <h2>{group}</h2>
-
-        <ul>
-          {entries?.map(({ slug, title }) => (
-            <li>
-              <a href={`/sketches/${slug}`}>{title}</a>
-            </li>
-          ))}
+        <ul role="list">
+          {entries?.map(({ slug, title }) => {
+            const preview = previewFor(slug);
+            return (
+              <li>
+                <a href={`/sketches/${slug}`}>
+                  <span class="cover" data-clip={preview?.video} aria-hidden="true">
+                    {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
+                  </span>
+                  {title}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </section>
     ))}
   </main>
 </Layout>
 
+<script>
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let active: HTMLVideoElement | undefined;
+
+  function stop() {
+    if (!active) return;
+    active.pause();
+    active.removeAttribute("src");
+    active.load();
+    active.remove();
+    active = undefined;
+  }
+
+  function play(cover: HTMLElement) {
+    if (reduced.matches || active?.parentElement === cover || !cover.dataset.clip) return;
+    stop();
+    const video = document.createElement("video");
+    active = video;
+    video.muted = true;
+    video.playsInline = true;
+    video.loop = true;
+    video.hidden = true;
+    video.onplaying = () => { video.hidden = false; };
+    const fallback = () => { if (active === video) stop(); };
+    video.onerror = fallback;
+    video.src = cover.dataset.clip;
+    cover.append(video);
+    video.play().catch(fallback);
+  }
+
+  for (const cover of document.querySelectorAll<HTMLElement>("[data-clip]")) {
+    const link = cover.closest("a");
+    if (!link) continue;
+    link.onpointerenter = (event) => {
+      if (event.pointerType === "mouse") play(cover);
+    };
+    link.onfocus = () => { if (link.matches(":focus-visible")) play(cover); };
+    link.onpointerleave = link.onblur = () => {
+      if (active?.parentElement === cover) stop();
+    };
+  }
+  reduced.addEventListener("change", stop);
+  window.addEventListener("pagehide", stop);
+  import.meta.hot?.on("sketchbook:preview", () => {
+    if (!document.querySelector("dialog[open], #quick-create:disabled")) location.reload();
+  });
+</script>
+
 <style>
   main {
     display: grid;
     gap: var(--space-6);
-    padding: var(--space-6);
+    padding: clamp(var(--space-4), 4vw, var(--space-6));
   }
 
   header {
@@ -48,12 +102,48 @@ const groups = Object.groupBy(
     flex-wrap: wrap;
   }
 
-  section {
-    display: grid;
-    gap: var(--space-2);
+  h2 {
+    margin-block-end: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 1rem;
   }
 
-  h2 {
-    color: var(--color-text-muted);
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-5);
+  }
+
+  a {
+    display: grid;
+    gap: var(--space-2);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .cover {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background: black;
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .cover:empty {
+    background: radial-gradient(var(--color-border) 1px, transparent 1px)
+      center / 16px 16px var(--color-surface);
+  }
+
+  .cover img, .cover :global(video) {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
   }
 </style>

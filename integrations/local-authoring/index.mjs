@@ -56,7 +56,7 @@ async function readBody(req, fields) {
   return body;
 }
 
-export function middleware(root, { execute = run, onCreate } = {}) {
+export function middleware(root, { execute = run, onCreate, onPreview } = {}) {
   return async (req, res, next) => {
     const create = req.url === "/__sketchbook/sketches";
     const preview = req.url === "/__sketchbook/preview";
@@ -71,6 +71,7 @@ export function middleware(root, { execute = run, onCreate } = {}) {
           req.headers["content-type"],
         );
         res.end(JSON.stringify(result));
+        onPreview?.();
         return;
       }
       if (create) {
@@ -148,7 +149,13 @@ export default {
         });
       }
       server.watcher.on("add", refresh).on("unlink", refresh);
-      server.middlewares.use(middleware(root, { onCreate }));
+      server.middlewares.use(
+        middleware(root, {
+          onCreate,
+          onPreview: () =>
+            server.environments.client.hot.send("sketchbook:preview", {}),
+        }),
+      );
     },
   },
 };
