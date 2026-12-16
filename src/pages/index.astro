@@ -1,41 +1,63 @@
 ---
+import Topbar from "../components/Topbar.astro";
 import NewSketch from "../components/NewSketch.astro";
 import Layout from "@layouts/Layout.astro";
 import { previewFor } from "@scripts/gallery.mjs";
-import { getSketches } from "@scripts/sketches";
+import { formatName, getSketches } from "@scripts/sketches";
 
-const groups = Object.groupBy(
-  getSketches(),
-  ({ folders }) => folders.join(" / ") || "Experiments",
-);
+const { lab = [], book = [], other = [] } = Object.groupBy(getSketches(), ({ slug }) => {
+  if (slug.startsWith("lab/")) return "lab";
+  if (slug.startsWith("nature-of-code/")) return "book";
+  return "other";
+});
+
+const chapters = Map.groupBy(book, ({ slug }) => {
+  const parts = slug.split("/");
+  return parts.length > 2 ? parts[1] : "";
+});
+
+const collections = [
+  { title: "Experiments", groups: [{ chapter: "", entries: lab }] },
+  {
+    title: "The Nature of Code",
+    groups: Array.from(chapters, ([chapter, entries]) => ({ chapter, entries })),
+  },
+  { title: "Other sketches", groups: [{ chapter: "", entries: other }] },
+].filter(({ groups }) => groups.some(({ entries }) => entries.length));
 ---
 
 <Layout title="Sketchbook">
-  <main>
-    <header>
-      <h1>Sketchbook</h1>
+  <Topbar>
+    <h1>Sketchbook</h1>
+    <Fragment slot="actions">
       {import.meta.env.DEV && <NewSketch />}
-    </header>
-
-    {Object.entries(groups).map(([group, entries]) => (
+    </Fragment>
+  </Topbar>
+  <main class:list={{ "has-divider": lab.length > 0 && book.length > 0 }}>
+    {collections.map(({ title, groups }) => (
       <section>
-        <h2>{group}</h2>
-        <ul role="list">
-          {entries?.map(({ slug, title }) => {
-            const preview = previewFor(slug);
-            return (
-              <li>
-                <a href={`/sketches/${slug}`}>
-                  <span class="cover" aria-hidden="true">
-                    {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
-                    {preview?.video && <video data-clip={preview.video} muted loop playsinline></video>}
-                  </span>
-                  {title}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+        <h2>{title}</h2>
+        {groups.map(({ chapter, entries }) => (
+          <div>
+            {chapter && <h3>{formatName(chapter)}</h3>}
+            <ul role="list">
+              {entries.map(({ slug, title }) => {
+                const preview = previewFor(slug);
+                return (
+                  <li>
+                    <a href={`/sketches/${slug}`}>
+                      <span class="cover" aria-hidden="true">
+                        {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
+                        {preview?.video && <video data-clip={preview.video} muted loop playsinline></video>}
+                      </span>
+                      {title}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </section>
     ))}
   </main>
@@ -87,18 +109,53 @@ const groups = Object.groupBy(
 <style>
   main {
     display: grid;
+    align-items: start;
     gap: var(--space-6);
     padding: clamp(var(--space-4), 4vw, var(--space-6));
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    flex-wrap: wrap;
+  @media (min-width: 60rem) {
+    :global(body) {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 100dvh;
+    }
+
+    main {
+      flex: 1;
+      position: relative;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: calc(2 * var(--space-6));
+      --card-min-width: 17rem;
+    }
+
+    .has-divider::before {
+      content: "";
+      position: absolute;
+      grid-area: 1 / 1 / 2 / -1;
+      inset-block: 0;
+      inset-inline-start: 50%;
+      border-inline-start: 1px solid var(--color-border);
+    }
+  }
+
+  section:last-of-type:nth-of-type(odd) {
+    grid-column: 1 / -1;
+  }
+
+  section {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   h2 {
+    font-size: 1.3rem;
+  }
+
+  h3 {
+    font-weight: 400;
     margin-block-end: var(--space-3);
     color: var(--color-text-muted);
     font-size: 1rem;
@@ -106,8 +163,8 @@ const groups = Object.groupBy(
 
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-    gap: var(--space-5);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-width, 18rem)), 1fr));
+    gap: var(--space-5) var(--space-4);
   }
 
   a {
@@ -124,10 +181,18 @@ const groups = Object.groupBy(
 
   .cover {
     position: relative;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
     background: black;
     border-radius: var(--radius);
     overflow: hidden;
+  }
+
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid color-mix(in oklch, var(--color-border) 80%, transparent);
+    border-radius: inherit;
   }
 
   .cover:empty {
@@ -142,6 +207,6 @@ const groups = Object.groupBy(
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
-    object-fit: contain;
+    object-fit: cover;
   }
 </style>

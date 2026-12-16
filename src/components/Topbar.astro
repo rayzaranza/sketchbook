@@ -1,0 +1,57 @@
+<header>
+  <div class="context"><slot /></div>
+  {Astro.slots.has("actions") && <div class="actions"><slot name="actions" /></div>}
+</header>
+
+<style>
+  header, .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--action-gap, var(--space-2));
+  }
+
+  header {
+    position: relative;
+    min-block-size: 4.75rem;
+    padding: var(--space-3) var(--space-4);
+    gap: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .context {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    margin-inline-start: auto;
+    justify-content: end;
+    min-inline-size: 0;
+  }
+
+  @media (width < 48rem) {
+    header {
+      min-block-size: 8rem;
+      row-gap: var(--space-2);
+      padding-block: var(--space-2) var(--space-4);
+    }
+  }
+
+  @media (max-width: 22rem) {
+    header {
+      padding-inline: var(--space-3);
+    }
+
+    .actions {
+      --action-gap: var(--space-1);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .context {
+      flex-basis: 20rem;
+    }
+  }
+</style>

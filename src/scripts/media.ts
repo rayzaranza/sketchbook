@@ -48,7 +48,11 @@ export async function recordVideo(
   canvas.height = size.height;
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) throw new Error("Canvas unavailable.");
-  const stream = canvas.captureStream(fps);
+  // For scaled previews, capture each draw. A second FPS timer can skip frames
+  // when it drifts out of sync with the drawing interval.
+  const stream = options.size
+    ? canvas.captureStream()
+    : canvas.captureStream(fps);
   const listeners = new AbortController();
   let timer: number | undefined;
   let frames: number | undefined;

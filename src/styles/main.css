@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    scrollbar-gutter: stable;
     color-scheme: dark;
 
     --color-background: oklch(0.14 0 0);
@@ -37,7 +38,7 @@
   }
 
   h1 {
-    font-size: 1.6rem;
+    font-size: 1.4375rem;
     font-weight: 400;
     line-height: 1.1;
   }
@@ -46,6 +47,10 @@
     font-size: 1rem;
     line-height: 1.1;
     font-weight: 400;
+  }
+
+  strong {
+    font-weight: inherit;
   }
 
   small {
@@ -62,18 +67,21 @@
 @layer layout {
   #main {
     display: grid;
-    grid-template-areas: "viewport controls";
-    grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
 
-    block-size: 100dvh;
+    min-block-size: 0;
     gap: var(--space-4);
     padding: var(--space-4);
   }
 
-  #viewport {
-    grid-area: viewport;
+  @media (width > 48rem) {
+    #main:has(#controls:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+    }
+  }
 
+  #viewport {
     position: relative;
 
     min-inline-size: 0;
@@ -85,15 +93,18 @@
     border-radius: var(--radius);
   }
 
+  /* Keep the initial full-width frame out of sight until the sketch loads. */
+  #viewport:not(:has(canvas)) {
+    visibility: hidden;
+  }
+
   #viewport > canvas {
     position: absolute;
     inset: 0;
     display: block;
   }
 
-  #controls {
-    grid-area: controls;
-
+  #controls:not([hidden]) {
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
@@ -104,15 +115,6 @@
     padding-inline: var(--space-5);
     padding-block: var(--space-2);
     overflow-y: auto;
-  }
-
-  #controls small a {
-    text-decoration: none;
-  }
-
-  #controls small a:hover {
-    color: var(--color-text);
-    text-decoration: underline;
   }
 
   #controls label:has(> input[type="checkbox"]) {
@@ -133,23 +135,23 @@
 
   @media (max-width: 48rem) {
     #main {
-      grid-template-areas:
-        "viewport"
-        "controls";
+      grid-template-rows: auto;
+      align-content: start;
+    }
 
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto;
-
-      block-size: auto;
-      min-block-size: 100dvh;
+    #main:has(#controls[hidden]) {
+      grid-template-rows: 1fr;
     }
 
     #viewport {
-      block-size: 55svh;
       min-block-size: 16rem;
     }
 
-    #controls {
+    #main:has(#controls:not([hidden])) #viewport {
+      block-size: 55svh;
+    }
+
+    #controls:not([hidden]) {
       overflow: visible;
     }
   }
@@ -158,13 +160,6 @@
 @layer controls {
   #control-list {
     display: contents;
-  }
-
-  .sketch-actions {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: var(--space-2);
   }
 
   .control {
@@ -205,10 +200,6 @@
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     font-weight: 400;
-  }
-
-  label {
-    font-weight: 500;
   }
 
   input,
@@ -253,17 +244,53 @@
     margin: 0;
   }
 
-  button {
-    font-weight: 500;
+  @media (forced-colors: none) {
+    select {
+      appearance: none;
+      padding-inline-end: calc(var(--space-3) * 3);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right var(--space-3) center;
+      background-size: var(--space-3);
+    }
   }
 
-  .sketch-actions button {
+  button {
+    --button-padding: var(--space-4);
+    padding-inline: var(--button-padding);
+    border-radius: 999px;
+
+    @media (width < 23rem) {
+      padding-inline: calc(var(--button-padding) - 2px);
+    }
+  }
+
+  #restart,
+  #reset-parameters,
+  #more-actions,
+  :where(#media-actions > div) > button {
     min-block-size: 30px;
-    padding: var(--space-1) var(--space-2);
+    --button-padding: var(--space-3);
+    padding-block: var(--space-1);
     font-size: 0.8125rem;
     font-weight: 400;
     color: var(--color-text-muted);
     border-color: var(--color-border);
+  }
+
+  @media (max-width: 22rem) {
+    #restart,
+    :where(#media-actions > div) > button {
+      padding-inline: var(--space-2);
+    }
+  }
+
+  #more-actions {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    padding-inline: 0;
+    flex: none;
   }
 
   button:hover:not(:disabled) {

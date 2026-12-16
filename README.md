@@ -19,6 +19,10 @@ Open [localhost:4444](http://localhost:4444).
 
 Create a sketch from the home page using **New sketch**. The default action creates an untitled experiment in `lab/`, opens the live preview and tries to open the source in VS Code. Use the dropdown to choose a name and directory instead.
 
+On the development server, click a sketch’s title to rename it inline. Press **Enter** or select the check mark to save, or **Escape** to cancel. Saving renames the source file in its current folder, moves its preview and opens the new URL with this browser’s saved parameters. Existing links to the old URL need updating.
+
+A numeric prefix such as `00-randomness` appears as **00 · Randomness**. The separator is added for display only.
+
 Sketches can also be created manually anywhere under `src/sketches/`. Files ending in `.sketch.ts` are discovered automatically, including while the development server is running.
 
 Each sketch exports p5 lifecycle functions. The canvas is created and resized by the Sketchbook, so individual sketches do not need to call `createCanvas()`.
@@ -44,6 +48,8 @@ export function draw() {
 
 The shared controls module provides `Slider`, `Checkbox`, `ColorPicker`, `NumberInput` and `button()`.
 
+The **Parameters** sidebar appears only for sketches that create controls. Import controls at the top of the sketch and create them in `setup()` so the canvas starts at the right size. Conditional or dynamic imports can cause a resize when setup finishes.
+
 Control values persist across code changes and reloads during development. An individual reset restores just that control; **Restart** starts the sketch again with its current parameters, and **Reset all** restores the defaults and restarts the sketch.
 
 ### Capturing results
@@ -58,7 +64,7 @@ Video recording runs in real time. Available formats and recording performance d
 
 Creating sketches, opening their source in VS Code, capturing gallery previews and deleting sketches are available only on the development server. Opening source files requires the `code` command to be available in the local environment.
 
-**Delete sketch** removes the sketch file, its generated preview and its saved parameters after confirmation. Uncommitted files may not be recoverable. Auxiliary files are left untouched.
+Use the **More sketch actions** (•••) button in the top bar to open the source in VS Code or delete the sketch. **Delete sketch** removes the sketch file, its generated preview and its saved parameters after confirmation. Uncommitted files may not be recoverable. Auxiliary files are left untouched.
 
 The gallery, sketch controls and media exports also work in the static production build.
 

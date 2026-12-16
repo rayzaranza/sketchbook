@@ -13,7 +13,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
   const launch = document.querySelector<HTMLButtonElement>("#export");
   const cancel = document.querySelector<HTMLButtonElement>("#cancel-recording");
   const stop = document.querySelector<HTMLButtonElement>("#stop-recording");
-  const status = document.getElementById("media-status");
+  const status = document.getElementById("action-status");
   if (!dialog || !form || !launch || !cancel || !stop || !status) return;
   const format = form.elements.namedItem("format") as HTMLSelectElement;
   const seconds = form.elements.namedItem("seconds") as HTMLInputElement;
@@ -74,6 +74,9 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
   const preview = import.meta.env.DEV
     ? document.querySelector<HTMLButtonElement>("#capture-preview")
     : null;
+  const rename = import.meta.env.DEV
+    ? document.querySelector<HTMLButtonElement>("#rename-sketch")
+    : null;
   const remove = import.meta.env.DEV
     ? document.querySelector<HTMLButtonElement>("#delete-sketch")
     : null;
@@ -101,6 +104,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
     launch.disabled = true;
     if (preview) preview.disabled = true;
     if (remove) remove.disabled = true;
+    if (rename) rename.disabled = true;
     cancel.onclick = abort;
     const type = format.value;
     const video = type.startsWith("video/");
@@ -154,6 +158,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
       launch.disabled = false;
       if (preview) preview.disabled = false;
       if (remove) remove.disabled = false;
+      if (rename) rename.disabled = false;
       stop.hidden = cancel.hidden = true;
     }
   };

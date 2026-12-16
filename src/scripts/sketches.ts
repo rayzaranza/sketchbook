@@ -7,6 +7,7 @@ export const sketchModules = import.meta.glob<Sketch>(
 export function formatName(name: string) {
   return name
     .replaceAll("-", " ")
+    .replace(/^(\d+) +(?=\S)/, "$1 · ")
     .replace(/\b[a-z]/g, (char) => char.toUpperCase());
 }
 

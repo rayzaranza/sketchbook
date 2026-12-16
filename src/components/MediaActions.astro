@@ -1,9 +1,12 @@
 <div id="media-actions">
-  {import.meta.env.DEV && <button type="button" id="capture-preview" disabled>Capture preview</button>}
-  <button type="button" id="export" disabled aria-haspopup="dialog">Export</button>
-  <button type="button" id="stop-recording" hidden>Stop</button>
-  <button type="button" id="cancel-recording" hidden>Cancel</button>
-  <p id="media-status" role="status"></p>
+  <div class="launch">
+    {import.meta.env.DEV && <button type="button" id="capture-preview" disabled>Capture preview</button>}
+    <button type="button" id="export" disabled aria-haspopup="dialog">Export</button>
+  </div>
+  <div class="recording">
+    <button type="button" id="stop-recording" hidden>Stop</button>
+    <button type="button" id="cancel-recording" hidden>Cancel</button>
+  </div>
   <dialog id="export-options" aria-labelledby="export-title">
     <form>
       <h2 id="export-title">Export</h2>
@@ -43,21 +46,33 @@
 </div>
 <style>
   #media-actions {
+    display: grid;
+  }
+
+  .launch, .recording {
+    grid-area: 1 / 1;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--action-gap, var(--space-2));
   }
-  #media-actions > button {
-    font-size: 0.8125rem;
-    font-weight: 400;
-    min-block-size: 30px;
-    padding: var(--space-1) var(--space-2);
-    border-color: var(--color-border);
+
+  .launch button, .recording button {
+    flex: auto;
+    white-space: nowrap;
   }
+
+  /* Keep both sets in the grid so recording never resizes the canvas. */
+  .launch:has(+ .recording button:not([hidden])),
+  .recording:has(#cancel-recording[hidden]) {
+    visibility: hidden;
+  }
+
+  .recording:has(#cancel-recording[hidden]) button {
+    display: block;
+  }
+
   p {
     color: var(--color-text-muted);
     font-size: 0.8125rem;
   }
-  #media-status { flex-basis: 100%; overflow-wrap: anywhere; }
   p:empty, [hidden] { display: none; }
 </style>
