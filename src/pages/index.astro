@@ -26,8 +26,9 @@ const groups = Object.groupBy(
             return (
               <li>
                 <a href={`/sketches/${slug}`}>
-                  <span class="cover" data-clip={preview?.video} aria-hidden="true">
+                  <span class="cover" aria-hidden="true">
                     {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
+                    {preview?.video && <video data-clip={preview.video} muted loop playsinline></video>}
                   </span>
                   {title}
                 </a>
@@ -41,48 +42,43 @@ const groups = Object.groupBy(
 </Layout>
 
 <script>
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let active: HTMLVideoElement | undefined;
+  if ("IntersectionObserver" in window) {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const visible = new Set<HTMLVideoElement>();
 
-  function stop() {
-    if (!active) return;
-    active.pause();
-    active.removeAttribute("src");
-    active.load();
-    active.remove();
-    active = undefined;
+    function sync(video: HTMLVideoElement) {
+      if (!visible.has(video) || document.hidden || reduced.matches) {
+        video.pause();
+        video.removeAttribute("data-playing");
+        return;
+      }
+      const clip = video.dataset.clip;
+      if (!clip || !video.paused) return;
+      video.muted = true;
+      if (!video.hasAttribute("src")) video.src = clip;
+      video.play().catch(() => video.removeAttribute("data-playing"));
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const video = entry.target;
+        if (!(video instanceof HTMLVideoElement)) continue;
+        if (entry.isIntersecting) visible.add(video);
+        else visible.delete(video);
+        sync(video);
+      }
+    });
+
+    for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-clip]")) {
+      video.onplaying = () => video.toggleAttribute("data-playing", !video.paused);
+      video.onerror = () => video.removeAttribute("data-playing");
+      observer.observe(video);
+    }
+    const refresh = () => visible.forEach(sync);
+    reduced.addEventListener("change", refresh);
+    document.addEventListener("visibilitychange", refresh);
   }
 
-  function play(cover: HTMLElement) {
-    if (reduced.matches || active?.parentElement === cover || !cover.dataset.clip) return;
-    stop();
-    const video = document.createElement("video");
-    active = video;
-    video.muted = true;
-    video.playsInline = true;
-    video.loop = true;
-    video.hidden = true;
-    video.onplaying = () => { video.hidden = false; };
-    const fallback = () => { if (active === video) stop(); };
-    video.onerror = fallback;
-    video.src = cover.dataset.clip;
-    cover.append(video);
-    video.play().catch(fallback);
-  }
-
-  for (const cover of document.querySelectorAll<HTMLElement>("[data-clip]")) {
-    const link = cover.closest("a");
-    if (!link) continue;
-    link.onpointerenter = (event) => {
-      if (event.pointerType === "mouse") play(cover);
-    };
-    link.onfocus = () => { if (link.matches(":focus-visible")) play(cover); };
-    link.onpointerleave = link.onblur = () => {
-      if (active?.parentElement === cover) stop();
-    };
-  }
-  reduced.addEventListener("change", stop);
-  window.addEventListener("pagehide", stop);
   import.meta.hot?.on("sketchbook:preview", () => {
     if (!document.querySelector("dialog[open], #quick-create:disabled")) location.reload();
   });
@@ -139,9 +135,9 @@ const groups = Object.groupBy(
       center / 16px 16px var(--color-surface);
   }
 
-  .cover :global(video[hidden]) { display: none; }
+  .cover video:not([data-playing]) { opacity: 0; }
 
-  .cover img, .cover :global(video) {
+  .cover img, .cover video {
     position: absolute;
     inset: 0;
     inline-size: 100%;

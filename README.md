@@ -13,7 +13,7 @@ No WSL, execute os comandos no Ubuntu e deixe o launcher `code` do VS Code no PA
 - Em desenvolvimento, os parâmetros ficam salvos no navegador por sketch e sobrevivem ao HMR. A seta de cada controle restaura seu valor inicial. **Restart** reinicia mantendo os valores atuais, inclusive no site publicado. **Reset all** restaura os padrões e reinicia.
 - **Capture preview** atualiza a capa em `public/previews/<slug>.preview/`. Versione a pasta com o sketch. Ela contém `poster.webp` e, quando possível, `preview.webm` ou `preview.mp4` de aproximadamente 3 s, até 640 px e 24 fps. A capa exige codificação WebP. Sketches com `noLoop()` ou sem gravação compatível recebem só o poster.
 
-Criar arquivos, abrir o editor e salvar capas são ações exclusivas do desenvolvimento local. A galeria publicada usa os arquivos do build. Passe o mouse ou navegue com Tab para animar as capas. A preferência por movimento reduzido mantém o poster.
+Criar arquivos, abrir o editor e salvar capas são ações exclusivas do desenvolvimento local. A galeria publicada usa os arquivos do build. As capas animadas tocam automaticamente sem som quando visíveis e pausam fora da tela ou em segundo plano. A preferência por movimento reduzido mantém o poster.
 
 ## Exportar
 
