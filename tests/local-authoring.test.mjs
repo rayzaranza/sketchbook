@@ -446,3 +446,117 @@ test("delete restores media on source failure and reports incomplete rollback", 
     mock.mock.restore();
   }
 });
+
+test("rename keeps the directory, source and generated preview together", async (t) => {
+  const root = fixture(t);
+  const { slug } = createSketch(root, {
+    directory: "book/chapter",
+    name: "first",
+  });
+  const source = sketchPath(root, slug);
+  writeFileSync(source, "original");
+  const handler = middleware(root);
+  await upload(handler, previewForm("webm", slug));
+  const version = sketchVersion(slug, root);
+  const result = await request(
+    handler,
+    { slug, version, name: "00 · Órbita Azul" },
+    { endpoint: "rename" },
+  );
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.slug, "book/chapter/00-orbita-azul");
+  assert.equal(
+    readFileSync(sketchPath(root, result.body.slug), "utf8"),
+    "original",
+  );
+  assert(!fs.existsSync(source));
+  const directory = join(root, "../../public/previews/book/chapter");
+  assert(!fs.existsSync(join(directory, "first.preview")));
+  assert.deepEqual(
+    readdirSync(join(directory, "00-orbita-azul.preview")).sort(),
+    ["poster.webp", "preview.webm"],
+  );
+});
+
+test("rename rejects stale, unsafe and conflicting requests without overwriting files", async (t) => {
+  const { root, handler, body, file, folder } = deletion(t);
+  const rename = (changes, options = {}) =>
+    request(
+      handler,
+      { ...body, name: "next", ...changes },
+      { endpoint: "rename", ...options },
+    );
+  for (const name of [
+    "",
+    "  ",
+    "../outside",
+    "folder/name",
+    "test.ts",
+    "con",
+  ]) {
+    assert.equal((await rename({ name })).statusCode, 400);
+  }
+  assert.equal((await rename({ slug: "../outside" })).statusCode, 400);
+  assert.equal((await rename({ version: "stale" })).statusCode, 409);
+  assert.equal((await rename({ directory: "book" })).statusCode, 400);
+  assert.equal(
+    (await rename({}, { headers: { origin: "https://example.com" } }))
+      .statusCode,
+    403,
+  );
+  assert.equal((await rename({}, { method: "GET" })).statusCode, 405);
+  const target = join(root, "lab/other.sketch.ts");
+  writeFileSync(target, "keep");
+  assert.equal((await rename({ name: "Other" })).statusCode, 409);
+  assert.equal(readFileSync(target, "utf8"), "keep");
+  symlinkSync(target, join(root, "lab/linked.sketch.ts"));
+  assert.equal((await rename({ name: "linked" })).statusCode, 409);
+  await upload(handler, previewForm("mp4"));
+  const conflict = join(folder, "../conflict.preview");
+  mkdirSync(conflict);
+  writeFileSync(join(conflict, "poster.webp"), "keep");
+  assert.equal((await rename({ name: "conflict" })).statusCode, 409);
+  symlinkSync(folder, join(folder, "../unsafe.preview"));
+  assert.equal((await rename({ name: "unsafe" })).statusCode, 403);
+  writeFileSync(join(folder, "notes.txt"), "keep");
+  assert.equal((await rename({})).statusCode, 409);
+  assert(fs.existsSync(file));
+  assert(!fs.existsSync(join(root, "lab/next.sketch.ts")));
+  assert.equal(readFileSync(join(conflict, "poster.webp"), "utf8"), "keep");
+});
+
+test("rename rolls back the preview and new link if removing the old link fails", async (t) => {
+  const { root, handler, body, file, folder } = deletion(t);
+  await upload(handler, previewForm("webm"));
+  const unlink = fs.unlinkSync;
+  t.mock.method(console, "error", () => {});
+  const mock = t.mock.method(fs, "unlinkSync", (path) => {
+    if (path === file) throw new Error("source locked");
+    unlink(path);
+  });
+  try {
+    const result = await request(
+      handler,
+      { ...body, name: "next" },
+      { endpoint: "rename" },
+    );
+    assert.equal(result.statusCode, 500);
+    assert(fs.existsSync(file));
+    assert(fs.existsSync(join(folder, "preview.webm")));
+    assert(!fs.existsSync(join(root, "lab/next.sketch.ts")));
+    assert(!fs.existsSync(join(folder, "../next.preview")));
+  } finally {
+    mock.mock.restore();
+  }
+});
+
+test("only one concurrent rename succeeds for a sketch without a preview", async (t) => {
+  const { handler, root, body } = deletion(t);
+  const results = await Promise.all(
+    ["one", "two"].map((name) =>
+      request(handler, { ...body, name }, { endpoint: "rename" }),
+    ),
+  );
+  assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 404]);
+  assert.equal(readdirSync(join(root, "lab")).length, 1);
+});

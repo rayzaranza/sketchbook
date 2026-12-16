@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    scrollbar-gutter: stable;
     color-scheme: dark;
 
     --color-background: oklch(0.14 0 0);
@@ -37,7 +38,7 @@
   }
 
   h1 {
-    font-size: 1.6rem;
+    font-size: 1.4375rem;
     font-weight: 400;
     line-height: 1.1;
   }
@@ -46,6 +47,10 @@
     font-size: 1rem;
     line-height: 1.1;
     font-weight: 400;
+  }
+
+  strong {
+    font-weight: inherit;
   }
 
   small {
@@ -86,6 +91,11 @@
     background-color: black;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
+  }
+
+  /* Keep the initial full-width frame out of sight until the sketch loads. */
+  #viewport:not(:has(canvas)) {
+    visibility: hidden;
   }
 
   #viewport > canvas {
@@ -192,10 +202,6 @@
     font-weight: 400;
   }
 
-  label {
-    font-weight: 500;
-  }
-
   input,
   select,
   textarea,
@@ -238,8 +244,25 @@
     margin: 0;
   }
 
+  @media (forced-colors: none) {
+    select {
+      appearance: none;
+      padding-inline-end: calc(var(--space-3) * 3);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right var(--space-3) center;
+      background-size: var(--space-3);
+    }
+  }
+
   button {
-    font-weight: 500;
+    --button-padding: var(--space-4);
+    padding-inline: var(--button-padding);
+    border-radius: 999px;
+
+    @media (width < 23rem) {
+      padding-inline: calc(var(--button-padding) - 2px);
+    }
   }
 
   #restart,
@@ -247,11 +270,27 @@
   #more-actions,
   :where(#media-actions > div) > button {
     min-block-size: 30px;
-    padding: var(--space-1) var(--space-2);
+    --button-padding: var(--space-3);
+    padding-block: var(--space-1);
     font-size: 0.8125rem;
     font-weight: 400;
     color: var(--color-text-muted);
     border-color: var(--color-border);
+  }
+
+  @media (max-width: 22rem) {
+    #restart,
+    :where(#media-actions > div) > button {
+      padding-inline: var(--space-2);
+    }
+  }
+
+  #more-actions {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    padding-inline: 0;
+    flex: none;
   }
 
   button:hover:not(:disabled) {

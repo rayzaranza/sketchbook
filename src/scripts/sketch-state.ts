@@ -16,6 +16,24 @@ function keyFor(slug: string) {
   return `sketchbook:controls:v1:${slug}`;
 }
 
+export function renameSketchState(slug: string, next: string) {
+  if (slug === next) return;
+  const from = keyFor(slug);
+  const to = keyFor(next);
+  if (storageKey === from) storageKey = to;
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const store = globalThis[name];
+      const value = store.getItem(from);
+      if (value === null) store.removeItem(to);
+      else store.setItem(to, value);
+      store.removeItem(from);
+    } catch {
+      // Keep the old copy if the destination cannot be written.
+    }
+  }
+}
+
 export function clearSketchState(slug: string) {
   const key = keyFor(slug);
   if (key === storageKey) {

@@ -1,4 +1,4 @@
-import { clearSketchState } from "./sketch-state";
+import { clearSketchState, renameSketchState } from "./sketch-state";
 
 const pendingKey = "sketchbook:created";
 
@@ -10,7 +10,10 @@ function createdSlug() {
   }
 }
 
-async function post(endpoint: "sketches" | "open" | "delete", body: object) {
+async function post(
+  endpoint: "sketches" | "open" | "delete" | "rename",
+  body: object,
+) {
   const response = await fetch(`/__sketchbook/${endpoint}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -182,7 +185,22 @@ export function initEditor() {
       button.disabled = false;
     }
   }
+  const trigger = element<HTMLButtonElement>("#more-actions");
   const actions = element<HTMLElement>("#authoring");
+  // Top-layer popovers use document coordinates with position: absolute.
+  function positionActions() {
+    const { bottom, right } = trigger.getBoundingClientRect();
+    actions.style.top = `${bottom + window.scrollY}px`;
+    actions.style.right = `${document.body.clientWidth - right}px`;
+  }
+  actions.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "open") {
+      positionActions();
+      window.addEventListener("resize", positionActions);
+    } else {
+      window.removeEventListener("resize", positionActions);
+    }
+  });
   actions.addEventListener(
     "click",
     (event) => {
@@ -192,8 +210,10 @@ export function initEditor() {
   );
   button.onclick = open;
   const remove = document.querySelector<HTMLButtonElement>("#delete-sketch");
-  if (remove?.dataset.version)
+  if (remove?.dataset.version) {
     initDeletion(remove, slug, remove.dataset.version);
+    initRename(slug, remove.dataset.version, status);
+  }
   if (location.hash === "#editor-unavailable") {
     status.textContent = `Could not open VS Code. ${path}`;
     history.replaceState(history.state, "", location.pathname);
@@ -202,6 +222,68 @@ export function initEditor() {
     sessionStorage.removeItem(pendingKey);
     void open();
   }
+}
+
+function initRename(slug: string, version: string, status: HTMLElement) {
+  const edit = element<HTMLButtonElement>("#rename-sketch");
+  const form = element<HTMLFormElement>("#rename-form");
+  const input = element<HTMLInputElement>("#rename-form input");
+  const cancel = element<HTMLButtonElement>(
+    '#rename-form button[type="button"]',
+  );
+  const media = element<HTMLElement>("#media-actions");
+  const more = element<HTMLButtonElement>("#more-actions");
+  let pending: Promise<void> | undefined;
+
+  function editing(active: boolean) {
+    form.hidden = !active;
+    media.inert = active;
+    more.disabled = active;
+    status.textContent = "";
+    if (active) {
+      form.reset();
+      input.select();
+    } else edit.focus();
+  }
+
+  edit.onclick = () => editing(true);
+  cancel.onclick = () => editing(false);
+  form.onkeydown = (event) => {
+    event.stopPropagation();
+    if (event.key === "Escape" && !event.isComposing) editing(false);
+  };
+  form.onkeyup = (event) => event.stopPropagation();
+
+  async function save(name: string) {
+    form.inert = true;
+    status.textContent = "Renaming…";
+    try {
+      const result = await post("rename", { slug, version, name });
+      if (result.slug === slug) {
+        editing(false);
+        return;
+      }
+      renameSketchState(slug, result.slug);
+      // Hold Vite's add/unlink reloads until we have left the obsolete URL.
+      await new Promise<void>((resolve) => {
+        window.addEventListener("pagehide", () => resolve(), { once: true });
+        location.replace(`/sketches/${result.slug}`);
+      });
+    } catch (error) {
+      status.textContent = message(error);
+    } finally {
+      pending = undefined;
+      form.inert = false;
+      if (!form.hidden) input.focus();
+    }
+  }
+
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (input.value === input.defaultValue) return editing(false);
+    pending ??= save(input.value.trim());
+  };
+  import.meta.hot?.on("vite:beforeFullReload", () => pending);
 }
 
 function initDeletion(

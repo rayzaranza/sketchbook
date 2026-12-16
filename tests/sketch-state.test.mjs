@@ -5,6 +5,7 @@ import {
   clearSketchState,
   finishSketchState,
   registerControl,
+  renameSketchState,
 } from "../src/scripts/sketch-state.ts";
 
 function mockStorage(name) {
@@ -98,4 +99,22 @@ test("deletion clears only the selected sketch and does not revive stale control
   }
   beginSketchState("example", true);
   assert.equal(registerControl("range:A").saved, undefined);
+});
+
+test("rename transfers saved controls and future changes to the new slug", () => {
+  const local = mockStorage("localStorage");
+  const session = mockStorage("sessionStorage");
+  beginSketchState("example", true);
+  const slider = registerControl("range:A");
+  finishSketchState();
+  slider.update(17);
+  session.set(key, "session");
+  renameSketchState("example", "new");
+  const next = "sketchbook:controls:v1:new";
+  assert.equal(local.get(next), '{"range:A":17}');
+  assert.equal(session.get(next), "session");
+  slider.update(20);
+  assert.equal(local.get(next), '{"range:A":20}');
+  assert(!local.has(key));
+  assert(!session.has(key));
 });

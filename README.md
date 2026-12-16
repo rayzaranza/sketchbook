@@ -19,6 +19,10 @@ Open [localhost:4444](http://localhost:4444).
 
 Create a sketch from the home page using **New sketch**. The default action creates an untitled experiment in `lab/`, opens the live preview and tries to open the source in VS Code. Use the dropdown to choose a name and directory instead.
 
+On the development server, click a sketch’s title to rename it inline. Press **Enter** or select the check mark to save, or **Escape** to cancel. Saving renames the source file in its current folder, moves its preview and opens the new URL with this browser’s saved parameters. Existing links to the old URL need updating.
+
+A numeric prefix such as `00-randomness` appears as **00 · Randomness**. The separator is added for display only.
+
 Sketches can also be created manually anywhere under `src/sketches/`. Files ending in `.sketch.ts` are discovered automatically, including while the development server is running.
 
 Each sketch exports p5 lifecycle functions. The canvas is created and resized by the Sketchbook, so individual sketches do not need to call `createCanvas()`.

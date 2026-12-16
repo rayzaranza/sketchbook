@@ -103,6 +103,20 @@ export function previewFiles(root, slug) {
   return files;
 }
 
+// Both slugs are in the same validated sketch directory. Only move a
+// generated preview folder, never auxiliary files or symbolic links.
+export function previewRename(root, slug, nextSlug) {
+  const current = previewDirectory(root, slug, false);
+  const next = previewDirectory(root, nextSlug, false);
+  if (next?.existing && readdirSync(next.target).length)
+    throw new AuthoringError(409, "A preview already exists for this name.");
+  if (!current?.existing) return;
+  const files = previewFiles(root, slug);
+  if (readdirSync(current.target).length !== files.length)
+    throw new AuthoringError(409, "Preview folder contains unexpected files.");
+  if (files.length) return { from: current.target, to: next.target };
+}
+
 export async function savePreview(root, data, type) {
   let form;
   try {

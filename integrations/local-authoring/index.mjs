@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { previewFiles, savePreview } from "./previews.mjs";
+import { previewFiles, previewRename, savePreview } from "./previews.mjs";
 import {
   AuthoringError,
   createSketch,
+  normalizeName,
   sketchPath,
   sketchVersion,
 } from "./sketches.mjs";
@@ -100,16 +101,79 @@ function deleteSketch(root, { slug = "", version }) {
   return file;
 }
 
+function renameSketch(root, { slug = "", version, name = "" }) {
+  const base = normalizeName(name.trim().replace(/^(\d+)\s*·\s*/, "$1 "));
+  if (!base || !version)
+    throw new AuthoringError(400, "A name and sketch version are required.");
+  const source = sketchPath(root, slug);
+  const original = fs.lstatSync(source, { bigint: true });
+  if (sketchVersion(slug, root) !== version)
+    throw new AuthoringError(
+      409,
+      "The sketch changed. Reload before renaming.",
+    );
+
+  const next = slug.slice(0, slug.lastIndexOf("/") + 1) + base;
+  if (next === slug) return { slug };
+  const target = join(dirname(source), `${base}.sketch.ts`);
+  const preview = previewRename(root, slug, next);
+
+  // Reserve the new filename without overwriting anything. Keep the original
+  // linked until the preview has moved, with no awaits between operations.
+  try {
+    fs.linkSync(source, target);
+  } catch (error) {
+    if (error.code === "EEXIST")
+      throw new AuthoringError(409, "A sketch with this name already exists.");
+    throw error;
+  }
+  function unchanged(path) {
+    const file = fs.lstatSync(path, { bigint: true, throwIfNoEntry: false });
+    return (
+      file?.isFile() && file.ino === original.ino && file.dev === original.dev
+    );
+  }
+  let moved = false;
+  try {
+    if (preview) {
+      fs.renameSync(preview.from, preview.to);
+      moved = true;
+    }
+    if (!unchanged(source) || !unchanged(target))
+      throw new AuthoringError(409, "The sketch changed during renaming.");
+    fs.unlinkSync(source);
+  } catch (error) {
+    if (moved) fs.renameSync(preview.to, preview.from);
+    if (unchanged(source) && unchanged(target)) fs.unlinkSync(target);
+    throw error;
+  }
+  return { slug: next, source, target };
+}
+
 export function middleware(root, { execute = run, onChange, onPreview } = {}) {
   return async (req, res, next) => {
     const create = req.url === "/__sketchbook/sketches";
     const preview = req.url === "/__sketchbook/preview";
+    const rename = req.url === "/__sketchbook/rename";
     const remove = req.url === "/__sketchbook/delete";
-    if (!create && !remove && !preview && req.url !== "/__sketchbook/open")
+    if (
+      !create &&
+      !rename &&
+      !remove &&
+      !preview &&
+      req.url !== "/__sketchbook/open"
+    )
       return next();
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (rename) {
+        const body = await readBody(req, ["slug", "version", "name"]);
+        const { slug, source, target } = renameSketch(root, body);
+        if (target) await Promise.all([onChange?.(source), onChange?.(target)]);
+        res.end(JSON.stringify({ slug }));
+        return;
+      }
       if (remove) {
         const body = await readBody(req, ["slug", "version"]);
         const file = deleteSketch(root, body);

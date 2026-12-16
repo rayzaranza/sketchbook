@@ -1,4 +1,5 @@
 ---
+import { sketchVersion } from "../../integrations/local-authoring/sketches.mjs";
 import MediaActions from "../components/MediaActions.astro";
 import OpenSketch from "../components/OpenSketch.astro";
 import Topbar from "../components/Topbar.astro";
@@ -11,6 +12,14 @@ interface Props {
 
 const { title, folders } = Astro.props;
 const slug = Astro.params.slug ?? "";
+let version;
+if (import.meta.env.DEV && slug) {
+  try {
+    version = sketchVersion(slug);
+  } catch {
+    // A legacy or missing file may not be eligible for local authoring.
+  }
+}
 const context = slug.startsWith("lab/")
   ? ["Experiments"]
   : slug.startsWith("nature-of-code/")
@@ -21,15 +30,39 @@ const context = slug.startsWith("lab/")
 <Layout title={title}>
   <div class="sketch-page">
     <Topbar>
-      <div class="path">
-        <a href="/">Sketchbook</a>
-        {context.map((name) => <span>{name}</span>)}
-        <h1>{title}</h1>
+      <div class="sketch-heading">
+        <a class="back" href="/" aria-label="Back to Sketchbook" title="Back to Sketchbook">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 12H4m7-7-7 7 7 7" />
+          </svg>
+        </a>
+        <div class="heading-text">
+          <p class="path">{context.join(" / ")}</p>
+          {version ? (
+            <div class="editable-title">
+              <h1 aria-label={title}>
+                <button id="rename-sketch" type="button" title="Rename sketch" aria-label={`Rename sketch: ${title}`}>
+                  {title}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1Z M14 6l4 4" />
+                  </svg>
+                </button>
+              </h1>
+              <form id="rename-form" hidden>
+                <input type="text" aria-label="Sketch name" value={title.replace(/^(\d+) · /, "$1 ")} required autocomplete="off" />
+                <button type="submit" title="Save name" aria-label="Save name">✓</button>
+                <button type="button" title="Cancel rename" aria-label="Cancel rename">×</button>
+              </form>
+            </div>
+          ) : <h1>{title}</h1>}
+        </div>
       </div>
       <Fragment slot="actions">
         <button id="restart" type="button" disabled>Restart</button>
         <MediaActions />
-        {import.meta.env.DEV && <OpenSketch />}
+        {import.meta.env.DEV && <OpenSketch version={version} />}
         <p id="action-status" role="status"></p>
       </Fragment>
     </Topbar>
@@ -68,33 +101,104 @@ const context = slug.startsWith("lab/")
     text-overflow: ellipsis;
   }
 
-  .path {
+  .sketch-heading {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .back {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 36px;
+    aspect-ratio: 1;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+  }
+
+  .back:is(:hover, :focus-visible) {
+    background: var(--color-surface-hover);
+  }
+
+  .heading-text {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .editable-title {
+    position: relative;
+  }
+
+  #rename-sketch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-inline-size: 100%;
+    min-block-size: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: start;
+    font: inherit;
+  }
+
+  #rename-sketch svg {
+    flex: none;
     color: var(--color-text-muted);
+  }
+
+  #rename-sketch:is(:hover, :focus-visible) svg {
+    color: var(--color-text);
+  }
+
+  /* Keep the heading's dimensions while editing so the canvas stays intact. */
+  .editable-title:has(form:not([hidden])) h1 {
+    visibility: hidden;
+  }
+
+  #rename-form:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    max-inline-size: 30rem;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  #rename-form input {
+    flex: 1;
+    padding: var(--space-1) var(--space-2);
+    outline-offset: 0;
+  }
+
+  #rename-form button {
+    flex: none;
+    aspect-ratio: 1;
+    padding: 0;
     font-size: 1rem;
   }
 
-  .path a {
-    text-decoration: none;
+  #rename-form :is(input, button) {
+    min-block-size: 28px;
+    block-size: 28px;
   }
 
-  .path a:is(:hover, :focus-visible) {
-    color: var(--color-text);
-    text-decoration: underline;
-  }
-
-  .path :is(span, h1)::before {
-    content: "/" / "";
-    margin-inline-end: var(--space-3);
-    font-size: 1rem;
+  .path {
+    margin-block-end: var(--space-1);
     color: var(--color-text-muted);
   }
 
-  h1 {
-    color: var(--color-text);
+  @media (width < 31rem), (48rem <= width < 54rem) {
+    .path {
+      font-size: 0.8125rem;
+      line-height: 1.25;
+    }
+
+    h1 {
+      font-size: 1.1875rem;
+    }
   }
 
   @media (max-width: 48rem) {

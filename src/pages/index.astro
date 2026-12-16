@@ -33,7 +33,7 @@ const collections = [
       {import.meta.env.DEV && <NewSketch />}
     </Fragment>
   </Topbar>
-  <main>
+  <main class:list={{ "has-divider": lab.length > 0 && book.length > 0 }}>
     {collections.map(({ title, groups }) => (
       <section>
         <h2>{title}</h2>
@@ -115,8 +115,27 @@ const collections = [
   }
 
   @media (min-width: 60rem) {
+    :global(body) {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 100dvh;
+    }
+
     main {
+      flex: 1;
+      position: relative;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: calc(2 * var(--space-6));
+      --card-min-width: 17rem;
+    }
+
+    .has-divider::before {
+      content: "";
+      position: absolute;
+      grid-area: 1 / 1 / 2 / -1;
+      inset-block: 0;
+      inset-inline-start: 50%;
+      border-inline-start: 1px solid var(--color-border);
     }
   }
 
@@ -144,8 +163,8 @@ const collections = [
 
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-    gap: var(--space-5);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-width, 18rem)), 1fr));
+    gap: var(--space-5) var(--space-4);
   }
 
   a {
@@ -162,10 +181,18 @@ const collections = [
 
   .cover {
     position: relative;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
     background: black;
     border-radius: var(--radius);
     overflow: hidden;
+  }
+
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid color-mix(in oklch, var(--color-border) 80%, transparent);
+    border-radius: inherit;
   }
 
   .cover:empty {
@@ -180,6 +207,6 @@ const collections = [
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
-    object-fit: contain;
+    object-fit: cover;
   }
 </style>
