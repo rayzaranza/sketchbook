@@ -1,0 +1,75 @@
+<div id="media-actions">
+  <button type="button" id="export" disabled aria-haspopup="dialog">Export</button>
+  <button type="button" id="stop-recording" hidden>Stop</button>
+  <button type="button" id="cancel-recording" hidden>Cancel</button>
+  <p id="media-status" role="status"></p>
+  <dialog id="export-options" aria-labelledby="export-title">
+    <form>
+      <h2 id="export-title">Export</h2>
+      <p id="dimensions"></p>
+      <label>Format
+        <select name="format">
+          <option value="image/png">PNG</option>
+          <option value="image/webp">WebP</option>
+          <option value="image/jpeg">JPEG</option>
+          <option value="image/gif">GIF</option>
+        </select>
+      </label>
+      <label id="quality">Quality (%)
+        <input type="number" name="quality" min="1" max="100" value="95" required />
+      </label>
+      <label id="duration">Duration (seconds)
+        <input type="number" name="seconds" min="1" max="60" value="3" required />
+      </label>
+      <p id="gif-note">10 fps · up to 5 seconds. Encoding may slow capture. Transparent pixels appear black.</p>
+      <fieldset id="video-settings">
+        <label>Target frame rate
+          <select name="fps">
+            <option>24</option><option selected>30</option><option>60</option>
+          </select>
+        </label>
+        <label>Target bitrate (Mbps)
+          <input type="number" name="bitrate" min="1" max="50" value="12" required />
+        </label>
+        <p>Real time, no audio. Actual frame rate and bitrate depend on your browser. Keep this tab visible.</p>
+      </fieldset>
+      <footer>
+        <button type="button">Cancel</button>
+        <button type="submit">Download</button>
+      </footer>
+    </form>
+  </dialog>
+</div>
+<style>
+  #media-actions, footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  #media-actions > button {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    min-block-size: 30px;
+    padding: var(--space-1) var(--space-2);
+    border-color: var(--color-border);
+  }
+  p {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+  }
+  #media-status { flex-basis: 100%; }
+  p:empty, [hidden] { display: none; }
+  dialog {
+    margin: auto;
+    inline-size: min(24rem, 92vw);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 60%); }
+  form, label { display: grid; gap: var(--space-4); }
+  label { gap: var(--space-1); }
+  footer { justify-content: end; }
+</style>

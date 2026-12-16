@@ -1,4 +1,5 @@
 ---
+import MediaActions from "../components/MediaActions.astro";
 import OpenSketch from "../components/OpenSketch.astro";
 import Layout from "./Layout.astro";
 
@@ -22,6 +23,8 @@ const { title, folders } = Astro.props;
         <h1>{title}</h1>
         {import.meta.env.DEV && <OpenSketch />}
       </header>
+
+      <MediaActions />
 
       <div id="control-list"></div>
 
