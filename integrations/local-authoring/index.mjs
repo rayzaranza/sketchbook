@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
+import { savePreview } from "./previews.mjs";
 import { AuthoringError, createSketch, sketchPath } from "./sketches.mjs";
 
 const run = promisify(execFile);
@@ -18,19 +19,24 @@ async function readBody(req, fields) {
     throw new AuthoringError(403, "Local requests only.");
   }
   if (req.method !== "POST") throw new AuthoringError(405, "POST required.");
+  const preview = !fields;
   if (
-    !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(
-      req.headers["content-type"] ?? "",
-    )
+    preview
+      ? !/^multipart\/form-data;/i.test(req.headers["content-type"] ?? "")
+      : !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(
+          req.headers["content-type"] ?? "",
+        )
   )
-    throw new AuthoringError(415, "JSON required.");
+    throw new AuthoringError(415, "Unsupported content type.");
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 4096) throw new AuthoringError(413, "Request too large.");
+    if (size > (preview ? 4 * 1024 * 1024 : 4096))
+      throw new AuthoringError(413, "Request too large.");
     chunks.push(chunk);
   }
+  if (preview) return Buffer.concat(chunks);
   let body;
   try {
     body = JSON.parse(Buffer.concat(chunks).toString());
@@ -53,10 +59,20 @@ async function readBody(req, fields) {
 export function middleware(root, { execute = run, onCreate } = {}) {
   return async (req, res, next) => {
     const create = req.url === "/__sketchbook/sketches";
-    if (!create && req.url !== "/__sketchbook/open") return next();
+    const preview = req.url === "/__sketchbook/preview";
+    if (!create && !preview && req.url !== "/__sketchbook/open") return next();
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (preview) {
+        const result = await savePreview(
+          root,
+          await readBody(req),
+          req.headers["content-type"],
+        );
+        res.end(JSON.stringify(result));
+        return;
+      }
       if (create) {
         const body = await readBody(req, ["name", "directory"]);
         const result = createSketch(root, body);

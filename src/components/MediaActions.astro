@@ -1,4 +1,5 @@
 <div id="media-actions">
+  {import.meta.env.DEV && <button type="button" id="capture-preview" disabled>Capture preview</button>}
   <button type="button" id="export" disabled aria-haspopup="dialog">Export</button>
   <button type="button" id="stop-recording" hidden>Stop</button>
   <button type="button" id="cancel-recording" hidden>Cancel</button>

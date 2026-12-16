@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -22,7 +23,7 @@ import {
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "sketchbook-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const root = join(dir, "sketches");
+  const root = join(dir, "src", "sketches");
   for (const path of ["lab", "book/chapter"])
     mkdirSync(join(root, path), { recursive: true });
   return root;
@@ -109,7 +110,11 @@ test("reject traversal, helpers, symlink ancestors and symlink targets", (t) => 
 
 function request(handler, body, options = {}) {
   const req = Readable.from([
-    Buffer.from(typeof body === "string" ? body : JSON.stringify(body)),
+    Buffer.from(
+      typeof body === "string" || Buffer.isBuffer(body)
+        ? body
+        : JSON.stringify(body),
+    ),
   ]);
   req.url = `/__sketchbook/${options.endpoint ?? "sketches"}`;
   req.socket = { remoteAddress: options.remote ?? "::1", localPort: 4444 };
@@ -206,4 +211,115 @@ test("editor uses explicit arguments and a launch failure preserves the file", a
     { shell: false, timeout: 10000 },
   ]);
   assert.equal(sketchPath(root, slug), path);
+});
+
+// Only container headers are inspected by the server. Playback belongs to the browser.
+function previewForm(video, slug = "lab/example") {
+  const form = new FormData();
+  form.set("slug", slug);
+  const poster = Buffer.alloc(40);
+  poster.write("RIFF");
+  poster.writeUInt32LE(32, 4);
+  poster.write("WEBPVP8 ", 8);
+  form.set(
+    "poster",
+    new Blob([poster], { type: "image/webp" }),
+    "untrusted-name",
+  );
+  if (video) {
+    const clip = Buffer.alloc(64);
+    if (video === "webm") {
+      clip.writeUInt32BE(0x1a45dfa3);
+      clip.write("webm", 16);
+    } else {
+      clip.writeUInt32BE(20);
+      clip.write("ftyp", 4);
+      clip.write("mdat", 24);
+    }
+    form.set("video", new Blob([clip], { type: `video/${video}` }));
+  }
+  return form;
+}
+
+async function upload(handler, form, headers = {}) {
+  const response = new Response(form);
+  return request(handler, Buffer.from(await response.arrayBuffer()), {
+    endpoint: "preview",
+    headers: {
+      "content-type": response.headers.get("content-type"),
+      ...headers,
+    },
+  });
+}
+
+test("preview updates replace whole sets, including format and poster-only changes", async (t) => {
+  const root = fixture(t);
+  createSketch(root, { name: "example" });
+  const handler = middleware(root);
+  const folder = join(root, "../../public/previews/lab/example.preview");
+  for (const video of ["webm", "mp4", null]) {
+    const res = await upload(handler, previewForm(video));
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.animated, Boolean(video));
+    assert.deepEqual(
+      readdirSync(folder).sort(),
+      video ? ["poster.webp", `preview.${video}`] : ["poster.webp"],
+    );
+  }
+  const updates = await Promise.all(
+    ["webm", "mp4"].map((type) => upload(handler, previewForm(type))),
+  );
+  assert(updates.every((r) => r.statusCode === 200));
+  assert.equal(readdirSync(folder).length, 2);
+  assert.deepEqual(readdirSync(join(folder, "..")), ["example.preview"]);
+});
+
+test("preview validation preserves an existing pair on invalid requests", async (t) => {
+  const root = fixture(t);
+  const handler = middleware(root);
+  createSketch(root, { name: "example" });
+  const folder = join(root, "../../public/previews/lab/example.preview");
+  await upload(handler, previewForm("webm"));
+  const poster = readFileSync(join(folder, "poster.webp"));
+  assert.equal(
+    (await upload(handler, previewForm(), { origin: "https://example.com" }))
+      .statusCode,
+    403,
+  );
+  assert.equal(
+    (await upload(handler, previewForm(null, "../outside"))).statusCode,
+    400,
+  );
+  assert.equal(
+    (await upload(handler, previewForm(null, "lab/nope"))).statusCode,
+    404,
+  );
+  for (const [field, type, size, status] of [
+    ["poster", "image/webp", 64, 400],
+    ["video", "video/mp4", 64, 400],
+    ["video", "video/webm", 64, 400],
+    ["poster", "image/png", 64, 400],
+    ["video", "video/webm", 3200000, 413],
+    ["poster", "image/webp", 600000, 413],
+    ["extra", "text/plain", 1, 400],
+  ]) {
+    const form = previewForm();
+    form.set(field, new Blob([new Uint8Array(size)], { type }));
+    assert.equal((await upload(handler, form)).statusCode, status);
+  }
+  assert.deepEqual(readFileSync(join(folder, "poster.webp")), poster);
+  assert.deepEqual(readdirSync(folder).sort(), ["poster.webp", "preview.webm"]);
+  writeFileSync(join(folder, "notes.txt"), "keep");
+  assert.equal((await upload(handler, previewForm())).statusCode, 409);
+  assert.equal(readFileSync(join(folder, "notes.txt"), "utf8"), "keep");
+});
+
+test("reject symlinks in preview destinations", async (t) => {
+  const root = fixture(t);
+  createSketch(root, { name: "example" });
+  const parent = join(root, "../../public/previews");
+  mkdirSync(parent, { recursive: true });
+  symlinkSync(root, join(parent, "lab"));
+  assert.equal((await upload(middleware(root), previewForm())).statusCode, 403);
+  assert.deepEqual(readdirSync(root).sort(), ["book", "lab"]);
 });

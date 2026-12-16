@@ -61,8 +61,15 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
   format.onchange = update;
   form.querySelector("button")?.addEventListener("click", () => dialog.close());
 
+  const preview = import.meta.env.DEV
+    ? document.querySelector<HTMLButtonElement>("#capture-preview")
+    : null;
+  if (preview) {
+    preview.disabled = false;
+    preview.onclick = () => capture(true);
+  }
   let active: AbortController | undefined;
-  const capture = async () => {
+  const capture = async (cover = false) => {
     if (active) return;
     const controller = new AbortController();
     active = controller;
@@ -79,14 +86,20 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
     });
     window.addEventListener("pagehide", abort, { signal });
     launch.disabled = true;
+    if (preview) preview.disabled = true;
     cancel.onclick = abort;
     const type = format.value;
     const video = type.startsWith("video/");
-    stop.hidden = !video;
-    cancel.hidden = !video && type !== "image/gif";
+    stop.hidden = cover || !video;
+    cancel.hidden = !cover && !video && type !== "image/gif";
     const values = new FormData(form);
     const duration = seconds.valueAsNumber;
     try {
+      if (import.meta.env.DEV && cover) {
+        const { capturePreview } = await import("./preview");
+        await capturePreview(canvas, slug, signal, status, cancel);
+        return;
+      }
       let blob: Blob;
       status.textContent = "Processing…";
       if (video) {
@@ -124,6 +137,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
       active = undefined;
       cancel.onclick = null;
       launch.disabled = false;
+      if (preview) preview.disabled = false;
       stop.hidden = cancel.hidden = true;
     }
   };
