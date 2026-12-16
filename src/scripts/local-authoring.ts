@@ -1,0 +1,192 @@
+const pendingKey = "sketchbook:created";
+
+function createdSlug() {
+  try {
+    return sessionStorage.getItem(pendingKey);
+  } catch {
+    return null;
+  }
+}
+
+async function post(endpoint: "sketches" | "open", body: object) {
+  const response = await fetch(`/__sketchbook/${endpoint}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => {
+    throw new Error("Local authoring unavailable.");
+  });
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+
+function message(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : "Local authoring unavailable.";
+}
+
+function element<T extends HTMLElement>(selector: string) {
+  const node = document.querySelector<T>(selector);
+  if (!node) throw new Error(`Missing ${selector}`);
+  return node;
+}
+
+export function initCreation() {
+  const quick = element<HTMLButtonElement>("#quick-create");
+  const options = element<HTMLButtonElement>("#custom-create");
+  const dialog = element<HTMLDialogElement>("#new-sketch dialog");
+  const form = element<HTMLFormElement>("#new-sketch form");
+  const status = element<HTMLElement>("#create-status");
+  const alert = element("#new-sketch [role=alert]");
+  const controls =
+    document.querySelectorAll<HTMLButtonElement>("#new-sketch button");
+  let pending: Promise<void> | undefined;
+
+  function showRetry(slug: string, warning = "") {
+    const retry = document.createElement("a");
+    retry.href = `/sketches/${slug}`;
+    retry.textContent = "Retry preview";
+    status.replaceChildren(
+      `Created src/sketches/${slug}.sketch.ts. Could not load preview. `,
+      retry,
+      warning,
+    );
+  }
+
+  async function preview(slug: string) {
+    const url = `/sketches/${slug}`;
+    try {
+      const response = await fetch(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (response.ok) {
+        if (createdSlug() !== slug) {
+          // Storage is disabled. Launch here because the preview cannot
+          // receive a one-time instruction to open the editor.
+          try {
+            await post("open", { slug });
+          } catch {
+            location.assign(`${url}#editor-unavailable`);
+            return;
+          }
+        }
+        location.assign(url);
+        return;
+      }
+    } catch {
+      // The file was already created. Retrying must never repeat the POST.
+    }
+    if (createdSlug()) sessionStorage.removeItem(pendingKey);
+    showRetry(slug);
+    let warning = "";
+    try {
+      await post("open", { slug });
+    } catch (error) {
+      warning = ` ${message(error)}`;
+      status.append(warning);
+    }
+    // Preserve the recovery link across the automatic Home reload.
+    history.replaceState(
+      { ...history.state, failedPreview: { slug, warning } },
+      "",
+    );
+  }
+
+  async function create(body: object) {
+    clearFailure();
+    const feedback = dialog.open ? alert : status;
+    controls.forEach((button) => {
+      button.disabled = true;
+    });
+    feedback.textContent = "Creating…";
+    quick.textContent = "Creating…";
+    form.setAttribute("aria-busy", "true");
+    try {
+      const { slug } = await post("sketches", body);
+      dialog.close();
+      try {
+        sessionStorage.setItem(pendingKey, slug);
+      } catch {
+        // The preview still works when storage is disabled.
+      }
+      status.textContent = `Created src/sketches/${slug}.sketch.ts`;
+      await preview(slug);
+    } catch (error) {
+      feedback.textContent = message(error);
+    } finally {
+      controls.forEach((button) => {
+        button.disabled = false;
+      });
+      form.removeAttribute("aria-busy");
+      quick.textContent = "New sketch";
+      pending = undefined;
+    }
+  }
+
+  quick.onclick = () => {
+    pending ??= create({});
+  };
+  options.onclick = () => {
+    form.reset();
+    alert.textContent = "";
+    dialog.showModal();
+  };
+  element<HTMLButtonElement>(
+    '#new-sketch footer button[type="button"]',
+  ).onclick = () => dialog.close();
+  dialog.oncancel = (event) => {
+    if (pending) event.preventDefault();
+  };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    pending ??= create(Object.fromEntries(new FormData(form)));
+  };
+
+  // Vite can reload the Home while the creation response is in flight.
+  import.meta.hot?.on("vite:beforeFullReload", () => pending);
+  function clearFailure() {
+    if (history.state?.failedPreview) {
+      const state = { ...history.state };
+      delete state.failedPreview;
+      history.replaceState(state, "");
+    }
+  }
+  const failure = history.state?.failedPreview;
+  if (failure) {
+    showRetry(failure.slug, failure.warning);
+    clearFailure();
+  }
+  const slug = createdSlug();
+  if (slug) void preview(slug);
+}
+
+export function initEditor() {
+  const slug = document.getElementById("sketch-entry")?.dataset.slug;
+  if (!slug) return;
+  const button = element<HTMLButtonElement>("#open-sketch");
+  const status = element<HTMLElement>("#editor-status");
+  const path = `src/sketches/${slug}.sketch.ts`;
+  async function open() {
+    button.disabled = true;
+    status.textContent = path;
+    try {
+      await post("open", { slug });
+    } catch (error) {
+      status.textContent = `${message(error)} ${path}`;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.onclick = open;
+  if (location.hash === "#editor-unavailable") {
+    status.textContent = `Could not open VS Code. ${path}`;
+    history.replaceState(history.state, "", location.pathname);
+  }
+  if (createdSlug() === slug) {
+    sessionStorage.removeItem(pendingKey);
+    void open();
+  }
+}

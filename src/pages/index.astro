@@ -1,4 +1,5 @@
 ---
+import NewSketch from "../components/NewSketch.astro";
 import Layout from "@layouts/Layout.astro";
 import { getSketches } from "@scripts/sketches";
 
@@ -12,7 +13,10 @@ const groups = Object.groupBy(
 
 <Layout title="Sketchbook">
   <main>
-    <h1>Sketchbook</h1>
+    <header>
+      <h1>Sketchbook</h1>
+      {import.meta.env.DEV && <NewSketch />}
+    </header>
 
     {Object.entries(groups).map(([group, entries]) => (
       <section>
@@ -35,6 +39,13 @@ const groups = Object.groupBy(
     display: grid;
     gap: var(--space-6);
     padding: var(--space-6);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
   }
 
   section {

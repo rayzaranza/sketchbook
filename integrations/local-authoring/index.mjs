@@ -1,0 +1,138 @@
+import { execFile } from "node:child_process";
+import { resolve } from "node:path";
+import { promisify } from "node:util";
+import { AuthoringError, createSketch, sketchPath } from "./sketches.mjs";
+
+const run = promisify(execFile);
+const hosts = ["localhost", "127.0.0.1", "[::1]"];
+const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+
+async function readBody(req, fields) {
+  const { host, origin } = req.headers;
+  const { localPort, remoteAddress } = req.socket;
+  if (
+    !loopback.includes(remoteAddress) ||
+    !hosts.some((h) => host === `${h}:${localPort}`) ||
+    origin !== `http://${host}`
+  ) {
+    throw new AuthoringError(403, "Local requests only.");
+  }
+  if (req.method !== "POST") throw new AuthoringError(405, "POST required.");
+  if (
+    !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(
+      req.headers["content-type"] ?? "",
+    )
+  )
+    throw new AuthoringError(415, "JSON required.");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 4096) throw new AuthoringError(413, "Request too large.");
+    chunks.push(chunk);
+  }
+  let body;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString());
+  } catch {
+    throw new AuthoringError(400, "Invalid JSON.");
+  }
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.entries(body).some(
+      ([key, value]) => !fields.includes(key) || typeof value !== "string",
+    )
+  ) {
+    throw new AuthoringError(400, "Invalid sketch request.");
+  }
+  return body;
+}
+
+export function middleware(root, { execute = run, onCreate } = {}) {
+  return async (req, res, next) => {
+    const create = req.url === "/__sketchbook/sketches";
+    if (!create && req.url !== "/__sketchbook/open") return next();
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (create) {
+        const body = await readBody(req, ["name", "directory"]);
+        const result = createSketch(root, body);
+        await onCreate?.(result.path);
+        res.statusCode = 201;
+        res.end(JSON.stringify(result));
+        return;
+      }
+      const { slug } = await readBody(req, ["slug"]);
+      const file = sketchPath(root, slug ?? "");
+      try {
+        await execute("code", ["--reuse-window", file], {
+          shell: false,
+          timeout: 10000,
+        });
+      } catch (error) {
+        console.error(error);
+        throw new AuthoringError(503, "Could not open VS Code.");
+      }
+      res.end("{}");
+    } catch (error) {
+      if (!(error instanceof AuthoringError)) console.error(error);
+      res.statusCode = error instanceof AuthoringError ? error.status : 500;
+      if (res.statusCode === 405) res.setHeader("Allow", "POST");
+      res.end(
+        JSON.stringify({
+          error:
+            error instanceof AuthoringError
+              ? error.message
+              : "Could not access sketch files.",
+        }),
+      );
+    }
+  };
+}
+
+export default {
+  name: "local-authoring",
+  hooks: {
+    "astro:server:setup"({ server }) {
+      const root = resolve(server.config.root, "src/sketches");
+      const catalog = resolve(server.config.root, "src/scripts/sketches.ts");
+      const pending = new Map();
+      // A new file isn't an evaluated SSR module yet. Reload the glob importer
+      // so Vite also refreshes Astro's cached getStaticPaths() module.
+      function refresh(file) {
+        if (!file.startsWith(`${root}/`) || !file.endsWith(".sketch.ts"))
+          return;
+        for (const env of Object.values(server.environments)) {
+          if (env.name === "client") {
+            if (!env.moduleGraph.getModuleById(catalog))
+              env.hot.send({ type: "full-reload", path: "/index.html" });
+            continue;
+          }
+          const mod = env.moduleGraph.getModuleById(catalog);
+          if (mod) void env.reloadModule(mod).catch(console.error);
+        }
+        pending.get(file)?.();
+      }
+      // The synchronous exclusive write completes before the watcher can
+      // deliver "add". Wait for that event, but never lose a successful write
+      // if the watcher is unavailable. The client checks the actual route.
+      function onCreate(path) {
+        const file = resolve(server.config.root, path);
+        return new Promise((done) => {
+          function finish() {
+            clearTimeout(deadline);
+            pending.delete(file);
+            done();
+          }
+          const deadline = setTimeout(finish, 5000);
+          pending.set(file, finish);
+        });
+      }
+      server.watcher.on("add", refresh).on("unlink", refresh);
+      server.middlewares.use(middleware(root, { onCreate }));
+    },
+  },
+};

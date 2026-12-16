@@ -4,7 +4,7 @@ export const sketchModules = import.meta.glob<Sketch>(
   "/src/sketches/**/*.sketch.ts",
 );
 
-function formatName(name: string) {
+export function formatName(name: string) {
   return name
     .replaceAll("-", " ")
     .replace(/\b[a-z]/g, (char) => char.toUpperCase());

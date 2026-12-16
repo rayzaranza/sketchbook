@@ -1,0 +1,102 @@
+---
+import { formatName } from "@scripts/sketches";
+import { directories } from "../../integrations/local-authoring/sketches.mjs";
+
+const folders = directories();
+---
+
+<div id="new-sketch">
+  <button id="quick-create" type="button">New sketch</button>
+  <button id="custom-create" type="button" aria-label="New sketch options" aria-haspopup="dialog" title="New sketch options">▾</button>
+  <dialog aria-labelledby="new-title">
+    <form>
+      <h2 id="new-title">New sketch</h2>
+      <label>
+        Name
+        <input type="text" name="name" placeholder="Untitled" autofocus />
+      </label>
+      <label>
+        Directory
+        <select name="directory">
+          {folders.map((folder) => (
+            <option value={folder} selected={folder === "lab"}>
+              {folder.split("/").map(formatName).join(" / ")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p role="alert"></p>
+      <footer>
+        <button type="button">Cancel</button>
+        <button type="submit">Create</button>
+      </footer>
+    </form>
+  </dialog>
+</div>
+<p id="create-status" role="status"></p>
+
+<script>
+  if (import.meta.env.DEV) {
+    const { initCreation } = await import("@scripts/local-authoring");
+    initCreation();
+  }
+</script>
+
+<style>
+  #new-sketch, footer {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  #new-sketch {
+    gap: 0;
+  }
+
+  #quick-create {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  #custom-create {
+    border-inline-start: none;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  dialog {
+    margin: auto;
+    inline-size: min(24rem, 92vw);
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-5);
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+
+  form, label {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  label {
+    gap: var(--space-1);
+  }
+
+  footer {
+    justify-content: end;
+  }
+
+  p {
+    overflow-wrap: anywhere;
+    color: var(--color-text-muted);
+  }
+
+  p:empty {
+    display: none;
+  }
+</style>

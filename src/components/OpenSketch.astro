@@ -1,0 +1,31 @@
+<button type="button" id="open-sketch">Open in VS Code</button>
+<p id="editor-status" role="status"></p>
+
+<script>
+  if (import.meta.env.DEV) {
+    const { initEditor } = await import("@scripts/local-authoring");
+    initEditor();
+  }
+</script>
+
+<style>
+  #open-sketch {
+    border: none;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    background: transparent;
+    color: var(--color-text-muted);
+  }
+
+  #open-sketch:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+  }
+
+  p {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+</style>
