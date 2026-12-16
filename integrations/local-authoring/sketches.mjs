@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   lstatSync,
   readdirSync,
@@ -60,9 +61,21 @@ export function sketchPath(root, slug) {
   return checkedPath(root, slug, false);
 }
 
-export function directories(
-  root = fileURLToPath(new URL("../../src/sketches", import.meta.url)),
-) {
+const defaultRoot = fileURLToPath(
+  new URL("../../src/sketches", import.meta.url),
+);
+
+export function sketchVersion(slug, root = defaultRoot) {
+  const file = sketchPath(root, slug);
+  const { ino, ctimeNs } = lstatSync(file, { bigint: true });
+  // Rapid recreation can reuse both an inode and a filesystem timestamp.
+  return createHash("sha256")
+    .update(`${slug}:${ino}:${ctimeNs}:`)
+    .update(readFileSync(file))
+    .digest("hex");
+}
+
+export function directories(root = defaultRoot) {
   const result = [];
   function visit(path, prefix) {
     for (const entry of readdirSync(path, { withFileTypes: true })) {

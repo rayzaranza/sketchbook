@@ -74,6 +74,9 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
   const preview = import.meta.env.DEV
     ? document.querySelector<HTMLButtonElement>("#capture-preview")
     : null;
+  const remove = import.meta.env.DEV
+    ? document.querySelector<HTMLButtonElement>("#delete-sketch")
+    : null;
   if (preview) {
     preview.disabled = false;
     preview.onclick = () => capture(true);
@@ -97,6 +100,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
     window.addEventListener("pagehide", abort, { signal });
     launch.disabled = true;
     if (preview) preview.disabled = true;
+    if (remove) remove.disabled = true;
     cancel.onclick = abort;
     const type = format.value;
     const video = type.startsWith("video/");
@@ -149,6 +153,7 @@ export function initMedia(canvas: HTMLCanvasElement, slug: string) {
       cancel.onclick = null;
       launch.disabled = false;
       if (preview) preview.disabled = false;
+      if (remove) remove.disabled = false;
       stop.hidden = cancel.hidden = true;
     }
   };

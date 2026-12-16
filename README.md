@@ -12,8 +12,9 @@ No WSL, execute os comandos no Ubuntu e deixe o launcher `code` do VS Code no PA
 - Exporte `setup()` e `draw()` do arquivo `.sketch.ts`. O Sketchbook cria o canvas e fornece as funções globais do p5. Arquivos auxiliares podem ficar na mesma pasta.
 - Em desenvolvimento, os parâmetros ficam salvos no navegador por sketch e sobrevivem ao HMR. A seta de cada controle restaura seu valor inicial. **Restart** reinicia mantendo os valores atuais, inclusive no site publicado. **Reset all** restaura os padrões e reinicia.
 - **Capture preview** atualiza a capa em `public/previews/<slug>.preview/`. Versione a pasta com o sketch. Ela contém `poster.webp` e, quando possível, `preview.webm` ou `preview.mp4` de aproximadamente 3 s, até 640 px e 24 fps. A capa exige codificação WebP. Sketches com `noLoop()` ou sem gravação compatível recebem só o poster.
+- **Delete sketch** pede confirmação na página do sketch. Remove o arquivo local, os arquivos da capa e os parâmetros salvos desse sketch no navegador. Arquivos sem controle de versão podem ser perdidos permanentemente. Cancele com Escape ou **Cancel**. Termine ou cancele uma captura antes de excluir.
 
-Criar arquivos, abrir o editor e salvar capas são ações exclusivas do desenvolvimento local. A galeria publicada usa os arquivos do build. As capas animadas tocam automaticamente sem som quando visíveis e pausam fora da tela ou em segundo plano. A preferência por movimento reduzido mantém o poster.
+Criar e excluir sketches, abrir o editor e salvar capas são ações exclusivas do desenvolvimento local. A galeria publicada usa os arquivos do build. As capas animadas tocam automaticamente sem som quando visíveis e pausam fora da tela ou em segundo plano. A preferência por movimento reduzido mantém o poster.
 
 ## Exportar
 

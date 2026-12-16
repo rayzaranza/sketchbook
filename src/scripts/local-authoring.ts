@@ -1,3 +1,5 @@
+import { clearSketchState } from "./sketch-state";
+
 const pendingKey = "sketchbook:created";
 
 function createdSlug() {
@@ -8,7 +10,7 @@ function createdSlug() {
   }
 }
 
-async function post(endpoint: "sketches" | "open", body: object) {
+async function post(endpoint: "sketches" | "open" | "delete", body: object) {
   const response = await fetch(`/__sketchbook/${endpoint}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -181,6 +183,9 @@ export function initEditor() {
     }
   }
   button.onclick = open;
+  const remove = document.querySelector<HTMLButtonElement>("#delete-sketch");
+  if (remove?.dataset.version)
+    initDeletion(remove, slug, remove.dataset.version);
   if (location.hash === "#editor-unavailable") {
     status.textContent = `Could not open VS Code. ${path}`;
     history.replaceState(history.state, "", location.pathname);
@@ -189,4 +194,50 @@ export function initEditor() {
     sessionStorage.removeItem(pendingKey);
     void open();
   }
+}
+
+function initDeletion(
+  button: HTMLButtonElement,
+  slug: string,
+  version: string,
+) {
+  const dialog = element<HTMLDialogElement>("#delete-dialog");
+  const cancel = element<HTMLButtonElement>("#delete-dialog button[autofocus]");
+  const confirm = element<HTMLButtonElement>("#confirm-delete");
+  const error = element('#delete-dialog [role="alert"]');
+  let pending: Promise<void> | undefined;
+
+  button.onclick = () => {
+    error.textContent = "";
+    dialog.showModal();
+  };
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = (event) => {
+    if (pending) event.preventDefault();
+  };
+  async function remove() {
+    cancel.disabled = confirm.disabled = true;
+    confirm.textContent = "Deleting…";
+    error.textContent = "";
+    try {
+      const result = await post("delete", { slug, version });
+      if (result.deleted !== slug)
+        throw new Error("Could not confirm deletion.");
+      clearSketchState(slug);
+      // A concurrent Vite reload must also target Home, never the removed route.
+      history.replaceState(null, "", "/");
+      location.reload();
+    } catch (reason) {
+      pending = undefined;
+      cancel.disabled = confirm.disabled = false;
+      confirm.textContent = "Delete sketch";
+      error.textContent = message(reason);
+      cancel.focus();
+    }
+  }
+  confirm.onclick = () => {
+    pending ??= remove();
+  };
+  // Keep the response and storage cleanup ahead of Vite's unlink reload.
+  import.meta.hot?.on("vite:beforeFullReload", () => pending);
 }

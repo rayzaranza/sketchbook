@@ -1,8 +1,14 @@
 import { execFile } from "node:child_process";
+import fs from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
-import { savePreview } from "./previews.mjs";
-import { AuthoringError, createSketch, sketchPath } from "./sketches.mjs";
+import { previewFiles, savePreview } from "./previews.mjs";
+import {
+  AuthoringError,
+  createSketch,
+  sketchPath,
+  sketchVersion,
+} from "./sketches.mjs";
 
 const run = promisify(execFile);
 const hosts = ["localhost", "127.0.0.1", "[::1]"];
@@ -56,14 +62,61 @@ async function readBody(req, fields) {
   return body;
 }
 
-export function middleware(root, { execute = run, onCreate, onPreview } = {}) {
+// Preflight every target before unlinking. Keep a bounded backup of the
+// generated media and delete the source last, without yielding between steps.
+function deleteSketch(root, { slug = "", version }) {
+  const file = sketchPath(root, slug);
+  if (!version) throw new AuthoringError(400, "Missing sketch version.");
+  if (sketchVersion(slug, root) !== version)
+    throw new AuthoringError(
+      409,
+      "The sketch changed. Reload before deleting.",
+    );
+  const media = previewFiles(root, slug);
+  const removed = [];
+  try {
+    for (const item of media) {
+      fs.unlinkSync(item.path);
+      removed.push(item);
+    }
+    fs.unlinkSync(file);
+  } catch (error) {
+    console.error(error);
+    let partial = false;
+    for (const { path, bytes } of removed) {
+      try {
+        fs.writeFileSync(path, bytes, { flag: "wx" });
+      } catch {
+        partial = true;
+      }
+    }
+    throw new AuthoringError(
+      500,
+      partial
+        ? "Deletion failed. Some preview files could not be restored."
+        : "Deletion failed. Check file permissions.",
+    );
+  }
+  return file;
+}
+
+export function middleware(root, { execute = run, onChange, onPreview } = {}) {
   return async (req, res, next) => {
     const create = req.url === "/__sketchbook/sketches";
     const preview = req.url === "/__sketchbook/preview";
-    if (!create && !preview && req.url !== "/__sketchbook/open") return next();
+    const remove = req.url === "/__sketchbook/delete";
+    if (!create && !remove && !preview && req.url !== "/__sketchbook/open")
+      return next();
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (remove) {
+        const body = await readBody(req, ["slug", "version"]);
+        const file = deleteSketch(root, body);
+        await onChange?.(file);
+        res.end(JSON.stringify({ deleted: body.slug }));
+        return;
+      }
       if (preview) {
         const result = await savePreview(
           root,
@@ -77,7 +130,7 @@ export function middleware(root, { execute = run, onCreate, onPreview } = {}) {
       if (create) {
         const body = await readBody(req, ["name", "directory"]);
         const result = createSketch(root, body);
-        await onCreate?.(result.path);
+        await onChange?.(result.path);
         res.statusCode = 201;
         res.end(JSON.stringify(result));
         return;
@@ -133,10 +186,9 @@ export default {
         }
         pending.get(file)?.();
       }
-      // The synchronous exclusive write completes before the watcher can
-      // deliver "add". Wait for that event, but never lose a successful write
-      // if the watcher is unavailable. The client checks the actual route.
-      function onCreate(path) {
+      // Synchronous creation and deletion finish before the watcher can
+      // deliver add/unlink. Bound the wait if the watcher is unavailable.
+      function onChange(path) {
         const file = resolve(server.config.root, path);
         return new Promise((done) => {
           function finish() {
@@ -151,7 +203,7 @@ export default {
       server.watcher.on("add", refresh).on("unlink", refresh);
       server.middlewares.use(
         middleware(root, {
-          onCreate,
+          onChange,
           onPreview: () =>
             server.environments.client.hot.send("sketchbook:preview", {}),
         }),

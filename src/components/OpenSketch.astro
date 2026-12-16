@@ -1,4 +1,32 @@
-<button type="button" id="open-sketch">Open in VS Code</button>
+---
+import { sketchVersion } from "../../integrations/local-authoring/sketches.mjs";
+
+const slug = Astro.params.slug;
+let version;
+if (slug) {
+  try {
+    version = sketchVersion(slug);
+  } catch {
+    // A legacy or missing file may not be eligible for local authoring.
+  }
+}
+---
+<div class="authoring">
+  <button type="button" id="open-sketch">Open in VS Code</button>
+  {version && <button type="button" id="delete-sketch" data-version={version} aria-haspopup="dialog">Delete sketch</button>}
+</div>
+<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-details">
+  <h2 id="delete-title">Delete sketch?</h2>
+  <p id="delete-details">
+    This removes the local file <strong>src/sketches/{slug}.sketch.ts</strong>,
+    its generated preview and its saved controls. Unversioned files may be lost permanently.
+  </p>
+  <p role="alert"></p>
+  <footer>
+    <button type="button" autofocus>Cancel</button>
+    <button type="button" id="confirm-delete">Delete sketch</button>
+  </footer>
+</dialog>
 <p id="editor-status" role="status"></p>
 
 <script>
@@ -9,7 +37,13 @@
 </script>
 
 <style>
-  #open-sketch {
+  .authoring {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .authoring button {
     border: none;
     padding: 0;
     font-size: 0.8125rem;
@@ -18,9 +52,26 @@
     color: var(--color-text-muted);
   }
 
-  #open-sketch:hover {
+  .authoring button:hover {
     color: var(--color-text);
     text-decoration: underline;
+  }
+
+  #confirm-delete, #delete-sketch:hover, [role="alert"] {
+    color: oklch(0.8 0.13 24);
+  }
+
+  #confirm-delete {
+    border-color: currentColor;
+  }
+
+  dialog p:not(:empty) {
+    margin-block: var(--space-4);
+    font-size: inherit;
+  }
+
+  strong {
+    color: var(--color-text);
   }
 
   p {

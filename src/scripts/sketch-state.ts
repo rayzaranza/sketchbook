@@ -12,8 +12,27 @@ function storage() {
   return durable ? localStorage : sessionStorage;
 }
 
+function keyFor(slug: string) {
+  return `sketchbook:controls:v1:${slug}`;
+}
+
+export function clearSketchState(slug: string) {
+  const key = keyFor(slug);
+  if (key === storageKey) {
+    ready = false;
+    overrides.clear();
+  }
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    try {
+      globalThis[name].removeItem(key);
+    } catch {
+      // Storage may be blocked independently in either scope.
+    }
+  }
+}
+
 export function beginSketchState(slug: string, development: boolean) {
-  storageKey = `sketchbook:controls:v1:${slug}`;
+  storageKey = keyFor(slug);
   durable = development;
   ready = false;
   registered.clear();

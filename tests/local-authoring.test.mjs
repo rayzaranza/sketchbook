@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {
+import fs, {
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -18,6 +18,7 @@ import {
   directories,
   normalizeName,
   sketchPath,
+  sketchVersion,
 } from "../integrations/local-authoring/sketches.mjs";
 
 function fixture(t) {
@@ -322,4 +323,126 @@ test("reject symlinks in preview destinations", async (t) => {
   symlinkSync(root, join(parent, "lab"));
   assert.equal((await upload(middleware(root), previewForm())).statusCode, 403);
   assert.deepEqual(readdirSync(root).sort(), ["book", "lab"]);
+});
+
+function deletion(t) {
+  const root = fixture(t);
+  const { slug } = createSketch(root, { name: "example" });
+  const file = sketchPath(root, slug);
+  const handler = middleware(root);
+  const body = { slug, version: sketchVersion(slug, root) };
+  const folder = join(root, "../../public/previews/lab/example.preview");
+  const remove = (payload = body, options = {}) =>
+    request(handler, payload, { endpoint: "delete", ...options });
+  return { root, handler, body, folder, file, remove };
+}
+
+test("delete only the selected source and generated media, leaving directories and other assets", async (t) => {
+  const { root, handler, folder, file, remove } = deletion(t);
+  await upload(handler, previewForm("mp4"));
+  const other = createSketch(root, { name: "other" });
+  const helper = join(root, "lab/Walker.ts");
+  writeFileSync(helper, "helper");
+  writeFileSync(join(folder, "keep.txt"), "other");
+  const result = await remove();
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body, { deleted: "lab/example" });
+  assert.equal(fs.existsSync(file), false);
+  assert.deepEqual(readdirSync(folder), ["keep.txt"]);
+  assert.equal(readFileSync(helper, "utf8"), "helper");
+  assert(sketchPath(root, other.slug));
+});
+
+test("simultaneous deletes, missing files and stale requests after slug reuse", async (t) => {
+  const { root, body, file, remove } = deletion(t);
+  const responses = await Promise.all([remove(), remove()]);
+  assert.deepEqual(responses.map((r) => r.statusCode).sort(), [200, 404]);
+  createSketch(root, { name: "example" });
+  writeFileSync(file, "new sketch");
+  assert.equal((await remove()).statusCode, 409);
+  assert.equal(readFileSync(file, "utf8"), "new sketch");
+  assert.equal(
+    (await remove({ ...body, version: sketchVersion(body.slug, root) }))
+      .statusCode,
+    200,
+  );
+});
+
+test("delete rejects malformed, nonlocal and out-of-scope requests", async (t) => {
+  const { file, body, remove } = deletion(t);
+  for (const slug of [
+    "../example",
+    "/tmp/example",
+    "lab/../example",
+    "lab/Walker.ts",
+    "lab/example.sketch.ts",
+    "lab\\example",
+    "",
+  ]) {
+    assert.equal((await remove({ ...body, slug })).statusCode, 400);
+  }
+  for (const payload of [
+    {},
+    { slug: body.slug },
+    { ...body, version: 12 },
+    { ...body, path: file },
+  ]) {
+    assert.equal((await remove(payload)).statusCode, 400);
+  }
+  assert.equal(
+    (await remove(body, { headers: { origin: "https://example.com" } }))
+      .statusCode,
+    403,
+  );
+  assert.equal(
+    (await remove(body, { headers: { host: "example.com:4444" } })).statusCode,
+    403,
+  );
+  assert.equal((await remove(body, { method: "GET" })).statusCode, 405);
+  assert(fs.existsSync(file));
+});
+
+test("delete rejects symlinks before touching source or media", async (t) => {
+  const { root, handler, file, body, folder, remove } = deletion(t);
+  await upload(handler, previewForm("webm"));
+  symlinkSync(file, join(root, "lab/link.sketch.ts"));
+  assert.equal((await remove({ ...body, slug: "lab/link" })).statusCode, 403);
+  symlinkSync(file, join(folder, "preview.mp4"));
+  assert.equal((await remove()).statusCode, 409);
+  fs.renameSync(folder, `${folder}-real`);
+  symlinkSync(`${folder}-real`, folder);
+  assert.equal((await remove()).statusCode, 403);
+  assert(fs.existsSync(file));
+  assert.equal(readdirSync(folder).length, 3);
+});
+
+test("delete restores media on source failure and reports incomplete rollback", async (t) => {
+  const { handler, file, folder, remove } = deletion(t);
+  await upload(handler, previewForm("webm"));
+  const poster = join(folder, "poster.webp");
+  const before = readFileSync(poster);
+  const unlink = fs.unlinkSync;
+  const mock = t.mock.method(fs, "unlinkSync", (path) => {
+    if (path !== file) return unlink(path);
+    throw new Error("source locked");
+  });
+  t.mock.method(console, "error", () => {});
+  try {
+    const restored = await remove();
+    assert.equal(restored.statusCode, 500);
+    assert.deepEqual(readFileSync(poster), before);
+    assert.equal(readdirSync(folder).length, 2);
+    mock.mock.mockImplementation((path) => {
+      if (path !== file) return unlink(path);
+      writeFileSync(poster, "changed", { flag: "wx" });
+      throw new Error("source locked");
+    });
+    const partial = await remove();
+    assert.equal(partial.statusCode, 500);
+    assert.match(partial.body.error, /could not be restored/);
+    assert.equal(readFileSync(poster, "utf8"), "changed");
+    assert(fs.existsSync(file));
+  } finally {
+    mock.mock.restore();
+  }
 });
