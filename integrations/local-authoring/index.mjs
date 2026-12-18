@@ -7,6 +7,7 @@ import { previewFiles, previewRename, savePreview } from "./previews.mjs";
 import {
   AuthoringError,
   createSketch,
+  duplicateSketch,
   normalizeName,
   sketchPath,
   sketchVersion,
@@ -154,11 +155,13 @@ function renameSketch(root, { slug = "", version, name = "" }) {
 export function middleware(root, { execute = run, onChange, onPreview } = {}) {
   return async (req, res, next) => {
     const create = req.url === "/__sketchbook/sketches";
+    const duplicate = req.url === "/__sketchbook/duplicate";
     const preview = req.url === "/__sketchbook/preview";
     const rename = req.url === "/__sketchbook/rename";
     const remove = req.url === "/__sketchbook/delete";
     if (
       !create &&
+      !duplicate &&
       !rename &&
       !remove &&
       !preview &&
@@ -192,9 +195,10 @@ export function middleware(root, { execute = run, onChange, onPreview } = {}) {
         onPreview?.();
         return;
       }
-      if (create) {
-        const body = await readBody(req, ["name", "directory"]);
-        const result = createSketch(root, body);
+      if (create || duplicate) {
+        const result = duplicate
+          ? duplicateSketch(root, await readBody(req, ["slug"]))
+          : createSketch(root, await readBody(req, ["name", "directory"]));
         await onChange?.(result.path);
         res.statusCode = 201;
         res.end(JSON.stringify(result));

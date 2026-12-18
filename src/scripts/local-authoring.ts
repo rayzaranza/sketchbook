@@ -11,7 +11,7 @@ function createdSlug() {
 }
 
 async function post(
-  endpoint: "sketches" | "open" | "delete" | "rename",
+  endpoint: "sketches" | "duplicate" | "open" | "delete" | "rename",
   body: object,
 ) {
   const response = await fetch(`/__sketchbook/${endpoint}`, {
@@ -38,17 +38,7 @@ function element<T extends HTMLElement>(selector: string) {
   return node;
 }
 
-export function initCreation() {
-  const quick = element<HTMLButtonElement>("#quick-create");
-  const options = element<HTMLButtonElement>("#custom-create");
-  const dialog = element<HTMLDialogElement>("#new-sketch dialog");
-  const form = element<HTMLFormElement>("#new-sketch form");
-  const status = element<HTMLElement>("#create-status");
-  const alert = element("#new-sketch [role=alert]");
-  const controls =
-    document.querySelectorAll<HTMLButtonElement>("#new-sketch button");
-  let pending: Promise<void> | undefined;
-
+function initPreview(status: HTMLElement) {
   function showRetry(slug: string, warning = "") {
     const retry = document.createElement("a");
     retry.href = `/sketches/${slug}`;
@@ -61,6 +51,12 @@ export function initCreation() {
   }
 
   async function preview(slug: string) {
+    try {
+      sessionStorage.setItem(pendingKey, slug);
+    } catch {
+      // The preview still works when storage is disabled.
+    }
+    status.textContent = `Created src/sketches/${slug}.sketch.ts`;
     const url = `/sketches/${slug}`;
     try {
       const response = await fetch(url, {
@@ -68,17 +64,21 @@ export function initCreation() {
         signal: AbortSignal.timeout(5000),
       });
       if (response.ok) {
+        let destination = url;
         if (createdSlug() !== slug) {
           // Storage is disabled. Launch here because the preview cannot
           // receive a one-time instruction to open the editor.
           try {
             await post("open", { slug });
           } catch {
-            location.assign(`${url}#editor-unavailable`);
-            return;
+            destination = `${url}#editor-unavailable`;
           }
         }
-        location.assign(url);
+        // Keep the action pending until navigation wins over Vite's reload.
+        await new Promise<void>((resolve) => {
+          window.addEventListener("pagehide", () => resolve(), { once: true });
+          location.assign(destination);
+        });
         return;
       }
     } catch {
@@ -93,13 +93,40 @@ export function initCreation() {
       warning = ` ${message(error)}`;
       status.append(warning);
     }
-    // Preserve the recovery link across the automatic Home reload.
+    // Preserve the recovery link across a Vite reload.
     history.replaceState(
       { ...history.state, failedPreview: { slug, warning } },
       "",
     );
   }
 
+  function clearFailure() {
+    if (history.state?.failedPreview) {
+      const state = { ...history.state };
+      delete state.failedPreview;
+      history.replaceState(state, "");
+    }
+  }
+  const failure = history.state?.failedPreview;
+  if (failure) {
+    showRetry(failure.slug, failure.warning);
+    clearFailure();
+  }
+  return { preview, clearFailure };
+}
+
+export function initCreation() {
+  const quick = element<HTMLButtonElement>("#quick-create");
+  const options = element<HTMLButtonElement>("#custom-create");
+  const dialog = element<HTMLDialogElement>("#new-sketch dialog");
+  const form = element<HTMLFormElement>("#new-sketch form");
+  const status = element<HTMLElement>("#create-status");
+  const alert = element("#new-sketch [role=alert]");
+  const controls =
+    document.querySelectorAll<HTMLButtonElement>("#new-sketch button");
+  let pending: Promise<void> | undefined;
+
+  const { preview, clearFailure } = initPreview(status);
   async function create(body: object) {
     clearFailure();
     const feedback = dialog.open ? alert : status;
@@ -112,12 +139,6 @@ export function initCreation() {
     try {
       const { slug } = await post("sketches", body);
       dialog.close();
-      try {
-        sessionStorage.setItem(pendingKey, slug);
-      } catch {
-        // The preview still works when storage is disabled.
-      }
-      status.textContent = `Created src/sketches/${slug}.sketch.ts`;
       await preview(slug);
     } catch (error) {
       feedback.textContent = message(error);
@@ -152,18 +173,6 @@ export function initCreation() {
 
   // Vite can reload the Home while the creation response is in flight.
   import.meta.hot?.on("vite:beforeFullReload", () => pending);
-  function clearFailure() {
-    if (history.state?.failedPreview) {
-      const state = { ...history.state };
-      delete state.failedPreview;
-      history.replaceState(state, "");
-    }
-  }
-  const failure = history.state?.failedPreview;
-  if (failure) {
-    showRetry(failure.slug, failure.warning);
-    clearFailure();
-  }
   const slug = createdSlug();
   if (slug) void preview(slug);
 }
@@ -211,6 +220,7 @@ export function initEditor() {
   button.onclick = open;
   const remove = document.querySelector<HTMLButtonElement>("#delete-sketch");
   if (remove?.dataset.version) {
+    initDuplication(slug, status);
     initDeletion(remove, slug, remove.dataset.version);
     initRename(slug, remove.dataset.version, status);
   }
@@ -222,6 +232,33 @@ export function initEditor() {
     sessionStorage.removeItem(pendingKey);
     void open();
   }
+}
+
+function initDuplication(slug: string, status: HTMLElement) {
+  const button = element<HTMLButtonElement>("#duplicate-sketch");
+  const { preview, clearFailure } = initPreview(status);
+  let pending: Promise<void> | undefined;
+
+  async function duplicate() {
+    clearFailure();
+    button.disabled = true;
+    status.textContent = "Duplicating…";
+    try {
+      const result = await post("duplicate", { slug });
+      clearSketchState(result.slug);
+      await preview(result.slug);
+    } catch (error) {
+      status.textContent = message(error);
+    } finally {
+      pending = undefined;
+      button.disabled = false;
+    }
+  }
+
+  button.onclick = () => {
+    pending ??= duplicate();
+  };
+  import.meta.hot?.on("vite:beforeFullReload", () => pending);
 }
 
 function initRename(slug: string, version: string, status: HTMLElement) {

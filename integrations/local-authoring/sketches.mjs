@@ -114,18 +114,42 @@ export function createSketch(root, { name = "", directory = "lab" }) {
   const custom = normalizeName(name);
   const folder = checkedPath(root, directory, true);
   const source = template();
-  let next = 1;
+  let next = 1n;
   if (!custom) {
     for (const file of readdirSync(folder)) {
       const match = /^untitled-(\d+)\.sketch\.ts$/.exec(file);
-      if (match) next = Math.max(next, Number(match[1]) + 1);
+      if (match && BigInt(match[1]) >= next) next = BigInt(match[1]) + 1n;
     }
   }
-  while (Number.isSafeInteger(next)) {
-    const base = custom || `untitled-${String(next++).padStart(3, "0")}`;
-    const slug = `${directory}/${base}`;
+  return writeSketch(
+    root,
+    `${directory}/${custom || "untitled"}`,
+    source,
+    custom ? undefined : next,
+  );
+}
+
+export function duplicateSketch(root, { slug = "" }) {
+  const source = readFileSync(sketchPath(root, slug));
+  const digits = /-(\d+)$/.exec(slug)?.[1] ?? "";
+  const stem = digits ? slug.slice(0, -digits.length - 1) : slug;
+  return writeSketch(
+    root,
+    stem,
+    source,
+    BigInt(digits || "0") + 1n,
+    Math.max(3, digits.length),
+  );
+}
+
+function writeSketch(root, stem, source, next, width = 3) {
+  while (true) {
+    const slug =
+      next === undefined
+        ? stem
+        : `${stem}-${String(next++).padStart(width, "0")}`;
     try {
-      writeFileSync(join(folder, base + suffix), source, { flag: "wx" });
+      writeFileSync(join(root, slug + suffix), source, { flag: "wx" });
       return {
         slug,
         path: `src/sketches/${slug}${suffix}`,
@@ -133,12 +157,11 @@ export function createSketch(root, { name = "", directory = "lab" }) {
       };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
-      if (custom)
+      if (next === undefined)
         throw new AuthoringError(
           409,
           "A sketch with this name already exists.",
         );
     }
   }
-  throw new AuthoringError(409, "Choose a name for this sketch.");
 }

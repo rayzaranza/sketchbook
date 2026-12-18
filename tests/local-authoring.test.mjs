@@ -560,3 +560,80 @@ test("only one concurrent rename succeeds for a sketch without a preview", async
   assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 404]);
   assert.equal(readdirSync(join(root, "lab")).length, 1);
 });
+
+test("duplicate increments only the final suffix and copies the source byte for byte", async (t) => {
+  const root = fixture(t);
+  const changed = [];
+  const handler = middleware(root, { onChange: (path) => changed.push(path) });
+  const source = Buffer.from("\uFEFF// variação\r\nexport function setup() {}");
+  const chapter = "nature-of-code/00-randomness";
+  mkdirSync(join(root, chapter), { recursive: true });
+  for (const [slug, expected] of [
+    ["lab/walker", "lab/walker-001"],
+    ["lab/walker-001", "lab/walker-002"],
+    ["lab/walker-009", "lab/walker-010"],
+    ["lab/walker-999", "lab/walker-1000"],
+    ["lab/test-0009", "lab/test-0010"],
+    ["lab/untitled-003", "lab/untitled-004"],
+    [`${chapter}/01-random-walk`, `${chapter}/01-random-walk-001`],
+  ]) {
+    const original = join(root, `${slug}.sketch.ts`);
+    if (slug !== "lab/walker-001") writeFileSync(original, source);
+    const result = await request(handler, { slug }, { endpoint: "duplicate" });
+    assert.equal(result.statusCode, 201);
+    assert.equal(result.body.slug, expected);
+    assert.equal(result.body.url, `/sketches/${expected}`);
+    assert.equal(changed.at(-1), `src/sketches/${expected}.sketch.ts`);
+    assert.deepEqual(readFileSync(sketchPath(root, expected)), source);
+    assert.deepEqual(readFileSync(original), source);
+  }
+});
+
+test("duplicate skips occupied paths and concurrent copies without copying other files", async (t) => {
+  const root = fixture(t);
+  const lab = join(root, "lab");
+  const previews = join(root, "../../public/previews/lab");
+  mkdirSync(join(previews, "a.preview"), { recursive: true });
+  writeFileSync(join(previews, "a.preview/poster.webp"), "poster");
+  writeFileSync(join(lab, "a.sketch.ts"), "source");
+  writeFileSync(join(lab, "a.ts"), "helper");
+  writeFileSync(join(lab, "a-001.sketch.ts"), "existing");
+  symlinkSync(join(lab, "a.ts"), join(lab, "a-002.sketch.ts"));
+  const handler = middleware(root);
+  const results = await Promise.all(
+    Array.from({ length: 3 }, () =>
+      request(handler, { slug: "lab/a" }, { endpoint: "duplicate" }),
+    ),
+  );
+  assert.deepEqual(results.map((r) => r.body.slug).sort(), [
+    "lab/a-003",
+    "lab/a-004",
+    "lab/a-005",
+  ]);
+  assert.equal(readFileSync(join(lab, "a-001.sketch.ts"), "utf8"), "existing");
+  assert.equal(readFileSync(join(lab, "a.ts"), "utf8"), "helper");
+  assert.deepEqual(readdirSync(previews), ["a.preview"]);
+  assert.equal(readdirSync(lab).length, 7);
+});
+
+test("duplicate rejects invalid sources and client-selected destinations", async (t) => {
+  const root = fixture(t);
+  const handler = middleware(root);
+  const { slug } = createSketch(root, { name: "original" });
+  symlinkSync(sketchPath(root, slug), join(root, "lab/link.sketch.ts"));
+  symlinkSync(join(root, "lab"), join(root, "alias"));
+  for (const [body, status] of [
+    [{}, 400],
+    [{ slug: "lab/missing" }, 404],
+    [{ slug: "../lab/original" }, 400],
+    [{ slug: "alias/original" }, 403],
+    [{ slug: "lab/link" }, 403],
+    [{ slug, directory: "book" }, 400],
+    [{ slug, name: "custom" }, 400],
+  ]) {
+    assert.equal(
+      (await request(handler, body, { endpoint: "duplicate" })).statusCode,
+      status,
+    );
+  }
+});

@@ -108,9 +108,11 @@ Video recording runs in real time. Available formats and recording performance d
 
 ### Local authoring
 
-Creating sketches, opening their source in VS Code, capturing gallery previews and deleting sketches are available only on the development server. Opening source files requires the `code` command to be available in the local environment.
+Creating and duplicating sketches, opening their source in VS Code, capturing gallery previews and deleting sketches are available only on the development server. Opening source files requires the `code` command to be available in the local environment.
 
-Use the **More sketch actions** (•••) button in the top bar to open the source in VS Code or delete the sketch. **Delete sketch** removes the sketch file, its generated preview and its saved parameters after confirmation. Uncommitted files may not be recoverable. Auxiliary files are left untouched.
+Use the **More sketch actions** (•••) button in the top bar to open the source in VS Code, duplicate the sketch or delete it. **Delete sketch** removes the sketch file, its generated preview and its saved parameters after confirmation. Uncommitted files may not be recoverable. Auxiliary files are left untouched.
+
+**Duplicate sketch** copies only the saved `.sketch.ts` file into the same directory, opens the copy in VS Code and takes you to its page. The copy starts with default parameters and no preview. For example, `walker` becomes `walker-001`, and `01-random-walk-009` becomes `01-random-walk-010`. Existing names are skipped. Click the new title to rename it.
 
 The gallery, sketch controls and media exports also work in the static production build.
 
