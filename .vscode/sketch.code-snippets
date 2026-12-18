@@ -10,7 +10,9 @@
       "  $0",
       "}",
       "",
-      "export function draw() {}"
+      "export function draw() {",
+      "  background(0);",
+      "}"
     ]
   }
 }
