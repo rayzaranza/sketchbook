@@ -44,6 +44,41 @@ export function draw() {
 }
 ```
 
+### Renderers
+
+Sketches default to P2D. You can also write `export const renderer = "p2d";` explicitly. In P2D, the origin is the top-left corner of the canvas.
+
+For 3D drawing, export `renderer` at module level. Sketchbook selects the renderer before creating the canvas. No imports are needed.
+
+```ts
+export const renderer = "webgl";
+
+export function setup() {
+  setCanvas(600, 600, "fit");
+}
+
+export function draw() {
+  background(20);
+  normalMaterial();
+  rotateX(frameCount * 0.01);
+  rotateY(frameCount * 0.02);
+  box(150);
+}
+```
+
+WEBGL uses the native p5 camera and transformations. With the default camera, the origin is at the center, positive x points right, positive y points down and positive z points toward you. Use `orbitControl()` in `draw()` to move the camera with the mouse.
+
+Both renderers support `setCanvas()` and automatic sizing. For a responsive WebGL sketch, you can omit `setup()` entirely.
+
+```ts
+export const renderer = "webgl";
+
+export function draw() {
+  background(30);
+  sphere(100);
+}
+```
+
 ### Gallery order
 
 On the home page, choose **Name** (the default, with 2 before 10), **Recently created** or **Recently edited**. Sorting stays within each group or chapter. The browser remembers your choice in local storage.

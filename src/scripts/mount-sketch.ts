@@ -15,6 +15,7 @@ declare global {
 }
 
 export interface Sketch {
+  renderer?: "p2d" | "webgl";
   setup?: () => void | Promise<void>;
   draw?: () => void;
   mousePressed?: () => void;
@@ -23,7 +24,16 @@ export interface Sketch {
   keyReleased?: () => void;
 }
 
-export function mountSketch(sketch: Sketch, slug: string) {
+export function mountSketch(
+  { renderer = "p2d", ...sketch }: Sketch,
+  slug: string,
+) {
+  if (renderer !== "p2d" && renderer !== "webgl") {
+    throw new TypeError(
+      `Invalid renderer "${renderer}" for ${slug}. Expected "p2d" or "webgl".`,
+    );
+  }
+
   const viewport = document.getElementById("viewport");
   const restartButton = document.getElementById("restart");
   const resetButton = document.getElementById("reset-parameters");
@@ -37,7 +47,11 @@ export function mountSketch(sketch: Sketch, slug: string) {
       // Wait for the topbar to settle before sizing an accumulating sketch.
       await document.fonts.ready;
       beginSketchState(slug, import.meta.env.DEV);
-      createCanvas(viewport.clientWidth, viewport.clientHeight);
+      createCanvas(
+        viewport.clientWidth,
+        viewport.clientHeight,
+        renderer === "webgl" ? WEBGL : P2D,
+      );
 
       let initialMode: CanvasMode | undefined;
       let settingUp = true;

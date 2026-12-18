@@ -124,8 +124,14 @@ export async function recordGif(
     seconds > gifSeconds(width, height)
   )
     throw new Error("GIF too large. Choose a shorter duration or video.");
-  const context = source.getContext("2d");
-  if (!context) throw new Error("GIF needs a 2D sketch.");
+  // WebGL needs a separate surface for getImageData. Reuse it across frames.
+  const context =
+    source.getContext("2d") ??
+    Object.assign(document.createElement("canvas"), {
+      width,
+      height,
+    }).getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("GIF capture unavailable.");
   const worker = new Worker(new URL("./gif.worker.js", import.meta.url), {
     type: "module",
   });
@@ -137,6 +143,10 @@ export async function recordGif(
       const frame = () => {
         try {
           started = performance.now();
+          if (context.canvas !== source) {
+            context.clearRect(0, 0, width, height);
+            context.drawImage(source, 0, 0);
+          }
           const image = context.getImageData(0, 0, width, height);
           if (index % 10 === 0)
             status.textContent = `Recording GIF · ${index / 10 + 1} / ${seconds}s`;
