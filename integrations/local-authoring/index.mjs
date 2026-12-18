@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { sketchDates } from "../../src/scripts/gallery.mjs";
 import { previewFiles, previewRename, savePreview } from "./previews.mjs";
 import {
   AuthoringError,
@@ -265,6 +266,14 @@ export default {
         });
       }
       server.watcher.on("add", refresh).on("unlink", refresh);
+      server.watcher.on("change", (file) => {
+        if (!file.startsWith(`${root}/`) || !file.endsWith(".sketch.ts"))
+          return;
+        server.environments.client.hot.send("sketchbook:edited", {
+          slug: file.slice(root.length + 1, -".sketch.ts".length),
+          ...sketchDates(file),
+        });
+      });
       server.middlewares.use(
         middleware(root, {
           onChange,

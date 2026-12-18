@@ -44,6 +44,14 @@ export function draw() {
 }
 ```
 
+### Gallery order
+
+On the home page, choose **Name** (the default, with 2 before 10), **Recently created** or **Recently edited**. Sorting stays within each group or chapter. The browser remembers your choice in local storage.
+
+Dates come from the `.sketch.ts` file. Creation uses filesystem birth time and edits use modification time. A duplicate gets its own dates. Saving previews and changing controls leave the order alone. Ties use name order. Files with missing or ambiguous dates appear last in name order.
+
+Birth time support varies across Linux and WSL filesystems. Replacing a file can reset its birth time. Static builds capture the dates available at build time. Git does not preserve original timestamps, so a fresh checkout can reflect checkout order. Use **Name** for consistent ordering across checkouts.
+
 ### Canvas size
 
 By default, the canvas fills the viewport and its logical dimensions follow the available space. A sketch with just `draw()` works too.

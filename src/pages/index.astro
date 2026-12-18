@@ -2,7 +2,7 @@
 import Topbar from "../components/Topbar.astro";
 import NewSketch from "../components/NewSketch.astro";
 import Layout from "@layouts/Layout.astro";
-import { previewFor } from "@scripts/gallery.mjs";
+import { previewFor, sketchDates } from "@scripts/gallery.mjs";
 import { formatName, getSketches } from "@scripts/sketches";
 
 const { lab = [], book = [], other = [] } = Object.groupBy(getSketches(), ({ slug }) => {
@@ -30,6 +30,11 @@ const collections = [
   <Topbar>
     <h1>Sketchbook</h1>
     <Fragment slot="actions">
+      <select id="gallery-order" aria-label="Sort sketches by">
+        <option value="name">Name</option>
+        <option value="created">Recently created</option>
+        <option value="edited">Recently edited</option>
+      </select>
       {import.meta.env.DEV && <NewSketch />}
     </Fragment>
   </Topbar>
@@ -40,11 +45,12 @@ const collections = [
         {groups.map(({ chapter, entries }) => (
           <div>
             {chapter && <h3>{formatName(chapter)}</h3>}
-            <ul role="list">
-              {entries.map(({ slug, title }) => {
+            <ul role="list" data-sketches>
+              {entries.map(({ path, slug, title }) => {
+                const dates = sketchDates(`.${path}`);
                 const preview = previewFor(slug);
                 return (
-                  <li>
+                  <li data-name={title} data-slug={slug} data-created={dates.created} data-edited={dates.edited}>
                     <a href={`/sketches/${slug}`}>
                       <span class="cover" aria-hidden="true">
                         {preview && <img src={preview.poster} alt="" loading="lazy" decoding="async" />}
@@ -64,6 +70,57 @@ const collections = [
 </Layout>
 
 <script>
+  import { compareSketches } from "@scripts/gallery-order";
+
+  const order = document.querySelector<HTMLSelectElement>("#gallery-order")!;
+  const key = "sketchbook:gallery-order";
+  const groups = document.querySelectorAll<HTMLUListElement>("[data-sketches]");
+  let observer: IntersectionObserver | undefined;
+
+  function sortGallery() {
+    for (const group of groups) {
+      const cards = Array.from(group.querySelectorAll("li"));
+      cards.sort((a, b) => compareSketches(a.dataset, b.dataset, order.value));
+      for (const [index, card] of cards.entries()) {
+        const current = group.children[index];
+        if (card === current) continue;
+        group.insertBefore(card, current);
+        // Moving a video can pause it without changing its intersection.
+        const video = card.querySelector("video");
+        if (video && observer) {
+          observer.unobserve(video);
+          observer.observe(video);
+        }
+      }
+    }
+  }
+
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === "created" || saved === "edited") order.value = saved;
+  } catch {
+    // Storage may be disabled.
+  }
+  sortGallery();
+  order.onchange = () => {
+    sortGallery();
+    try {
+      localStorage.setItem(key, order.value);
+    } catch {
+      // Sorting still works for this page.
+    }
+  };
+
+  import.meta.hot?.on("sketchbook:edited", ({ slug, created, edited }) => {
+    for (const card of document.querySelectorAll<HTMLElement>("[data-slug]")) {
+      if (card.dataset.slug !== slug) continue;
+      card.dataset.created = String(created ?? 0);
+      card.dataset.edited = String(edited ?? 0);
+      if (order.value !== "name") sortGallery();
+      break;
+    }
+  });
+
   if ("IntersectionObserver" in window) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const visible = new Set<HTMLVideoElement>();
@@ -81,7 +138,7 @@ const collections = [
       video.play().catch(() => video.removeAttribute("data-playing"));
     }
 
-    const observer = new IntersectionObserver((entries) => {
+    observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         const video = entry.target;
         if (!(video instanceof HTMLVideoElement)) continue;
@@ -107,6 +164,13 @@ const collections = [
 </script>
 
 <style>
+  #gallery-order {
+    inline-size: auto;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    padding-block: var(--space-1);
+  }
+
   main {
     display: grid;
     align-items: start;
