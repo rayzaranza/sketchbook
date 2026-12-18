@@ -69,10 +69,16 @@ const context = slug.startsWith("lab/")
 
     <main id="main">
       <div id="viewport" />
-      <aside id="controls" aria-labelledby="parameters" hidden>
-        <h2 id="parameters">Parameters</h2>
+      <aside id="controls" aria-label="Sketch sidebar" hidden>
+        <h2 id="parameters" hidden>Parameters</h2>
         <div id="control-list"></div>
         <button id="reset-parameters" type="button" hidden disabled>Reset all</button>
+        {import.meta.env.DEV && (
+          <section id="monitor">
+            <h2>Monitor</h2>
+            <dl id="monitor-list"></dl>
+          </section>
+        )}
       </aside>
     </main>
   </div>

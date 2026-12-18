@@ -48,9 +48,26 @@ export function draw() {
 
 The shared controls module provides `Slider`, `Checkbox`, `ColorPicker`, `NumberInput` and `button()`.
 
-The **Parameters** sidebar appears only for sketches that create controls. Import controls at the top of the sketch and create them in `setup()` so the canvas starts at the right size. Conditional or dynamic imports can cause a resize when setup finishes.
+The **Parameters** section appears only for sketches that create controls. Import controls at the top of the sketch and create them in `setup()` so the canvas starts at the right size. Conditional or dynamic imports can cause a resize when setup finishes.
 
 Control values persist across code changes and reloads during development. An individual reset restores just that control; **Restart** starts the sketch again with its current parameters, and **Reset all** restores the defaults and restarts the sketch.
+
+### Monitor
+
+During development, import `monitor` at the top of the sketch to reserve sidebar space before the canvas is sized. Call it in `setup()`, `draw()` or an event handler with a number, string or boolean.
+
+```ts
+import { monitor } from "@scripts/monitor";
+
+export function draw() {
+  monitor(mouseX);
+  monitor("FPS", frameRate());
+}
+```
+
+Use `monitor(value)` for a quick check. All unnamed calls update the same **Value** row. Use `monitor(label, value)` to track several readings at once.
+
+**Monitor** shows the latest value for each label about ten times per second, even if drawing stops with `noLoop()`. Values clear on restart or reload. In production, `monitor()` does nothing.
 
 ### Capturing results
 

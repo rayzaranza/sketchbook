@@ -36,8 +36,13 @@ export function mountSketch(sketch: Sketch, slug: string) {
       const hasParameters = finishSketchState();
       // Standalone buttons are controls but have no resettable state.
       const controls = document.getElementById("controls");
-      if (controls)
-        controls.hidden = !controls.querySelector("#control-list > *");
+      if (controls) {
+        const hasControls = !!controls.querySelector("#control-list > *");
+        const heading = document.getElementById("parameters");
+        if (heading) heading.hidden = !hasControls;
+        controls.hidden =
+          !hasControls && !controls.hasAttribute("data-monitor");
+      }
       const canvas = drawingContext.canvas;
       if (canvas instanceof HTMLCanvasElement) initMedia(canvas, slug);
 

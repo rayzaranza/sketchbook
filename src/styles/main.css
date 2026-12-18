@@ -162,6 +162,22 @@
     display: contents;
   }
 
+  #monitor:has(dl:empty) {
+    display: none;
+  }
+
+  #monitor-list {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2);
+    margin-block-start: var(--space-5);
+    overflow-wrap: anywhere;
+  }
+
+  #monitor-list dd {
+    text-align: end;
+  }
+
   .control {
     display: flex;
     flex-direction: column;
