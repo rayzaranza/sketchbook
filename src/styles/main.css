@@ -104,6 +104,21 @@
     display: block;
   }
 
+  #viewport[data-mode] {
+    display: flex;
+    contain: size;
+  }
+
+  #viewport[data-mode="actual"] {
+    overflow: auto;
+  }
+
+  #viewport[data-mode] > canvas {
+    position: static;
+    flex: none;
+    margin: auto;
+  }
+
   #controls:not([hidden]) {
     display: flex;
     flex-direction: column;
@@ -281,6 +296,12 @@
     }
   }
 
+  #canvas-mode {
+    inline-size: auto;
+    border-radius: 999px;
+  }
+
+  #canvas-mode,
   #restart,
   #reset-parameters,
   #more-actions,

@@ -60,6 +60,10 @@ const context = slug.startsWith("lab/")
         </div>
       </div>
       <Fragment slot="actions">
+        <select id="canvas-mode" aria-label="Canvas display mode" hidden>
+          <option value="actual">Actual size</option>
+          <option value="fit">Fit</option>
+        </select>
         <button id="restart" type="button" disabled>Restart</button>
         <MediaActions />
         {import.meta.env.DEV && <OpenSketch version={version} />}

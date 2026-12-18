@@ -66,7 +66,7 @@ test("directory-specific sequence, paths, snippet and collision preservation", (
   const path = sketchPath(root, result.slug);
   assert.equal(
     readFileSync(path, "utf8"),
-    "export function setup() {}\n\nexport function draw() {}\n",
+    "export function setup() {}\n\nexport function draw() {\n  background(0);\n}\n",
   );
   writeFileSync(path, "original");
   assert.throws(() => createSketch(root, { name: "agua" }), { status: 409 });

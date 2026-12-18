@@ -7,6 +7,13 @@ import {
   restartSketch,
 } from "./sketch-state";
 
+type CanvasMode = "actual" | "fit";
+
+declare global {
+  /** Call at the start of setup(), before drawing. Defaults to a square at actual size. */
+  function setCanvas(width: number, height?: number, mode?: CanvasMode): void;
+}
+
 export interface Sketch {
   setup?: () => void | Promise<void>;
   draw?: () => void;
@@ -32,7 +39,24 @@ export function mountSketch(sketch: Sketch, slug: string) {
       beginSketchState(slug, import.meta.env.DEV);
       createCanvas(viewport.clientWidth, viewport.clientHeight);
 
-      await sketch.setup?.();
+      let initialMode: CanvasMode | undefined;
+      let settingUp = true;
+      window.setCanvas = (w, h = w, mode = "actual") => {
+        if (!settingUp) throw new Error("Call setCanvas() during setup().");
+        if (!Number.isInteger(w) || w <= 0 || !Number.isInteger(h) || h <= 0) {
+          throw new RangeError("Canvas dimensions must be positive integers.");
+        }
+        if (mode !== "actual" && mode !== "fit") {
+          throw new TypeError('Canvas mode must be "actual" or "fit".');
+        }
+        resizeCanvas(w, h, true);
+        initialMode = mode;
+      };
+      try {
+        await sketch.setup?.();
+      } finally {
+        settingUp = false;
+      }
       const hasParameters = finishSketchState();
       // Standalone buttons are controls but have no resettable state.
       const controls = document.getElementById("controls");
@@ -56,6 +80,11 @@ export function mountSketch(sketch: Sketch, slug: string) {
         resetButton.hidden = false;
       }
 
+      if (initialMode && canvas instanceof HTMLCanvasElement) {
+        initFixedCanvas(viewport, canvas, initialMode);
+        return;
+      }
+
       const observer = new ResizeObserver(() => {
         const w = viewport.clientWidth;
         const h = viewport.clientHeight;
@@ -69,4 +98,29 @@ export function mountSketch(sketch: Sketch, slug: string) {
   });
 
   return new p5(undefined, viewport);
+}
+
+function initFixedCanvas(
+  viewport: HTMLElement,
+  canvas: HTMLCanvasElement,
+  initialMode: CanvasMode,
+) {
+  const select = document.querySelector<HTMLSelectElement>("#canvas-mode");
+  if (!select) throw new Error("Canvas mode selector not found.");
+  select.value = initialMode;
+  select.hidden = false;
+
+  const present = () => {
+    viewport.dataset.mode = select.value;
+    const scale =
+      select.value === "fit"
+        ? Math.min(viewport.clientWidth / width, viewport.clientHeight / height)
+        : 1;
+    // p5 maps pointer events using integer scrollWidth and scrollHeight.
+    canvas.style.width = `${Math.max(1, Math.round(width * scale))}px`;
+    canvas.style.height = `${Math.max(1, Math.round(height * scale))}px`;
+  };
+  select.addEventListener("change", present);
+  new ResizeObserver(present).observe(viewport);
+  present();
 }

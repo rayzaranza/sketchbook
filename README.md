@@ -44,6 +44,27 @@ export function draw() {
 }
 ```
 
+### Canvas size
+
+By default, the canvas fills the viewport and its logical dimensions follow the available space. A sketch with just `draw()` works too.
+
+For a fixed logical size, call the global `setCanvas(width, height?, mode?)` at the start of `setup()`, before drawing. No import is needed. Dimensions must be positive, finite integers. Height defaults to width and mode defaults to `"actual"`.
+
+```ts
+export function setup() {
+  setCanvas(200, 400, "fit");
+  background(25);
+  circle(width / 2, height / 2, 100);
+  noLoop();
+}
+```
+
+- `setCanvas(400)` creates a 400 × 400 square.
+- `setCanvas(200, 400)` displays the canvas at **Actual size** (200 × 400 CSS pixels). Scroll to reach any part that doesn't fit.
+- `setCanvas(200, 400, "fit")` scales the canvas up or down to fit the viewport while preserving its proportions.
+
+Use the top bar to switch between **Actual size** and **Fit** on fixed canvases. Switching modes or resizing the window preserves the drawing, logical coordinates and pixel density. Restarting restores the mode from `setup()`. Exports and previews use the original canvas buffer regardless of display scale.
+
 ### Controls
 
 The shared controls module provides `Slider`, `Checkbox`, `ColorPicker`, `NumberInput` and `button()`.
